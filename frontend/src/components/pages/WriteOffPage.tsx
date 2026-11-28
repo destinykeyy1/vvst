@@ -1,6 +1,13 @@
-import { useMemo, useState } from "react";
 import { ArrowUpDown, Download } from "lucide-react";
-import { Button, Input, PageHeader, Panel, StatCard } from "@/components/ui-kit";
+import { useMemo, useState } from "react";
+
+import {
+  Button,
+  Input,
+  PageHeader,
+  Panel,
+  StatCard,
+} from "@/components/ui-kit";
 import { useAppState } from "@/lib/store";
 import type { Vehicle } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -84,23 +91,36 @@ function parseDate(v: string): Date | null {
 }
 
 function serviceMonths(installed: string, now: Date) {
-  const monthYear = installed.match(/^(0?[1-9]|1[0-2])[./](\d{4})(?:\s*г\.?)?$/);
+  const monthYear = installed.match(
+    /^(0?[1-9]|1[0-2])[./](\d{4})(?:\s*г\.?)?$/,
+  );
   const installedDate = monthYear
     ? new Date(Number(monthYear[2]), Number(monthYear[1]) - 1, 1)
-    : /^\d{4}$/.test(installed) ? null : parseDate(installed);
+    : /^\d{4}$/.test(installed)
+      ? null
+      : parseDate(installed);
   const months = installedDate
-    ? Math.max(0, (now.getFullYear() - installedDate.getFullYear()) * 12
-      + now.getMonth() - installedDate.getMonth() - Number(now.getDate() < installedDate.getDate()))
+    ? Math.max(
+        0,
+        (now.getFullYear() - installedDate.getFullYear()) * 12 +
+          now.getMonth() -
+          installedDate.getMonth() -
+          Number(now.getDate() < installedDate.getDate()),
+      )
     : null;
   return months;
 }
 
 function serviceDuration(months: number | null) {
   const years = months === null ? null : Math.floor(months / 12);
-  return months === null || years === null ? "—" : [
-    years > 0 ? fmtYears(years) : "",
-    months % 12 || years === 0 ? `${months % 12} мес.` : "",
-  ].filter(Boolean).join(" ");
+  return months === null || years === null
+    ? "—"
+    : [
+        years > 0 ? fmtYears(years) : "",
+        months % 12 || years === 0 ? `${months % 12} мес.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
 }
 
 function fmtYears(years: number): string {
@@ -112,21 +132,61 @@ function normYears(text: string, fallback: number): number {
   return n > 0 && n < 100 ? n : fallback;
 }
 
-function lifeStatus(actual: number | null, norm: number, writtenOff: string): { actual: string; norm: string; remaining: string; status: WriteOffItem["status"]; reason: string } {
+function lifeStatus(
+  actual: number | null,
+  norm: number,
+  writtenOff: string,
+): {
+  actual: string;
+  norm: string;
+  remaining: string;
+  status: WriteOffItem["status"];
+  reason: string;
+} {
   if (writtenOff) {
-    return { actual: actual === null ? "—" : fmtYears(actual), norm: fmtYears(norm), remaining: "списано", status: "expired", reason: writtenOff };
+    return {
+      actual: actual === null ? "—" : fmtYears(actual),
+      norm: fmtYears(norm),
+      remaining: "списано",
+      status: "expired",
+      reason: writtenOff,
+    };
   }
   if (actual === null) {
-    return { actual: "—", norm: fmtYears(norm), remaining: "—", status: "ok", reason: "—" };
+    return {
+      actual: "—",
+      norm: fmtYears(norm),
+      remaining: "—",
+      status: "ok",
+      reason: "—",
+    };
   }
   const left = norm - actual;
   if (left < 0) {
-    return { actual: fmtYears(actual), norm: fmtYears(norm), remaining: `просрочено на ${fmtYears(-left)}`, status: "expired", reason: `Срок службы превышен (${fmtYears(norm)})` };
+    return {
+      actual: fmtYears(actual),
+      norm: fmtYears(norm),
+      remaining: `просрочено на ${fmtYears(-left)}`,
+      status: "expired",
+      reason: `Срок службы превышен (${fmtYears(norm)})`,
+    };
   }
   if (left <= 1) {
-    return { actual: fmtYears(actual), norm: fmtYears(norm), remaining: `менее ${fmtYears(1)}`, status: "warning", reason: "Срок истекает" };
+    return {
+      actual: fmtYears(actual),
+      norm: fmtYears(norm),
+      remaining: `менее ${fmtYears(1)}`,
+      status: "warning",
+      reason: "Срок истекает",
+    };
   }
-  return { actual: fmtYears(actual), norm: fmtYears(norm), remaining: fmtYears(left), status: "ok", reason: "—" };
+  return {
+    actual: fmtYears(actual),
+    norm: fmtYears(norm),
+    remaining: fmtYears(left),
+    status: "ok",
+    reason: "—",
+  };
 }
 
 interface WriteOffItem {
@@ -150,12 +210,24 @@ interface WriteOffItem {
   reason: string;
 }
 
-const PAGE_CONFIG: Record<WriteOffKind, { subtitle: string; exportLabel1: string; exportLabel2: string; infoText: string; cards: { label: string; value: number }[]; columns: { key: string; label: string; width: number }[] }> = {
+const PAGE_CONFIG: Record<
+  WriteOffKind,
+  {
+    subtitle: string;
+    exportLabel1: string;
+    exportLabel2: string;
+    infoText: string;
+    cards: { label: string; value: number }[];
+    columns: { key: string; label: string; width: number }[];
+  }
+> = {
   akb: {
-    subtitle: "Аккумуляторы с истекшим сроком службы или отметкой о списании в паспорте АБТС",
+    subtitle:
+      "Аккумуляторы с истекшим сроком службы или отметкой о списании в паспорте АБТС",
     exportLabel1: "Экспорт Word списание АКБ",
     exportLabel2: "Экспорт Word изменение АКБ",
-    infoText: "В Word сохраняются непаспортные значения исходного образца сведений об автомобилях и АКБ заменяются данными паспортов, дата акта устанавливается на сегодня.",
+    infoText:
+      "В Word сохраняются непаспортные значения исходного образца сведений об автомобилях и АКБ заменяются данными паспортов, дата акта устанавливается на сегодня.",
     cards: [
       { label: "МАШИН ТРЕБУЮТ ЗАМЕНЫ АКБ", value: 102 },
       { label: "ГРУПП АККУМУЛЯТОРОВ", value: 112 },
@@ -172,10 +244,12 @@ const PAGE_CONFIG: Record<WriteOffKind, { subtitle: string; exportLabel1: string
     ],
   },
   tires: {
-    subtitle: "Шины с исчерпанным и остатком ресурса или отметкой о списании в паспорте АБТС",
+    subtitle:
+      "Шины с исчерпанным и остатком ресурса или отметкой о списании в паспорте АБТС",
     exportLabel1: "Экспорт Word списание шин",
     exportLabel2: "Экспорт Word изменение шин",
-    infoText: "В Word сохраняются инвентарные значения исходного образца; сведения об автомобилях и шинах изменяются данными паспортов, дата акта устанавливается на сегодня.",
+    infoText:
+      "В Word сохраняются инвентарные значения исходного образца; сведения об автомобилях и шинах изменяются данными паспортов, дата акта устанавливается на сегодня.",
     cards: [
       { label: "МАШИН ТРЕБУЮТ ЗАМЕНЫ ШИН", value: 41 },
       { label: "ГРУПП ШИН", value: 42 },
@@ -192,10 +266,12 @@ const PAGE_CONFIG: Record<WriteOffKind, { subtitle: string; exportLabel1: string
     ],
   },
   headsets: {
-    subtitle: "ТШ-3, ТШ-Л по данным паспортов АБТС (ТШ-3 — 6 лет, ТШ-Л — 5 лет)",
+    subtitle:
+      "ТШ-3, ТШ-Л по данным паспортов АБТС (ТШ-3 — 6 лет, ТШ-Л — 5 лет)",
     exportLabel1: "Экспорт Word списание",
     exportLabel2: "Экспорт Word изменение",
-    infoText: "В Word попадут только отмеченные позиции. Для каждого вида имущества формируется отдельный акт.",
+    infoText:
+      "В Word попадут только отмеченные позиции. Для каждого вида имущества формируется отдельный акт.",
     cards: [
       { label: "ПОЗИЦИЙ В ПАСПОРТАХ", value: 198 },
       { label: "ПОДЛЕЖАТ СПИСАНИЮ", value: 14 },
@@ -213,10 +289,12 @@ const PAGE_CONFIG: Record<WriteOffKind, { subtitle: string; exportLabel1: string
     ],
   },
   tarps: {
-    subtitle: "Брезент по данным паспортов АБТС (норма 5 лет авто / 6 лет бронетехника)",
+    subtitle:
+      "Брезент по данным паспортов АБТС (норма 5 лет авто / 6 лет бронетехника)",
     exportLabel1: "Экспорт Word списание",
     exportLabel2: "Экспорт Word изменение",
-    infoText: "В Word попадут только отмеченные позиции. Для каждого вида имущества формируется отдельный акт.",
+    infoText:
+      "В Word попадут только отмеченные позиции. Для каждого вида имущества формируется отдельный акт.",
     cards: [
       { label: "ПОЗИЦИЙ В ПАСПОРТАХ", value: 94 },
       { label: "ПОДЛЕЖАТ СПИСАНИЮ", value: 9 },
@@ -248,23 +326,45 @@ function buildItems(kind: WriteOffKind, vehicles: Vehicle[]): WriteOffItem[] {
 
   for (const v of vehicles) {
     if (kind === "akb") {
-      for (const [suffix, detail] of [["", "Основная"], ["2", "Дополнительная"]] as const) {
+      for (const [suffix, detail] of [
+        ["", "Основная"],
+        ["2", "Дополнительная"],
+      ] as const) {
         const p = suffix === "" ? PC.akbBrand : PC.akb2Brand;
         const brand = pv(v, p);
         const written = pv(v, suffix === "" ? PC.akbWritten : PC.akb2Written);
-        const installed = pv(v, suffix === "" ? PC.akbInstalled : PC.akb2Installed);
+        const installed = pv(
+          v,
+          suffix === "" ? PC.akbInstalled : PC.akb2Installed,
+        );
         if (!brand && !installed && !written) continue;
-        const life = normYears(pv(v, (suffix === "" ? PC.akbLife : PC.akb2Life) as number), 0);
+        const life = normYears(
+          pv(v, (suffix === "" ? PC.akbLife : PC.akb2Life) as number),
+          0,
+        );
         const months = serviceMonths(installed, now);
         const actualYears = months === null ? null : Math.floor(months / 12);
-        const lifeInfo = life > 0 ? lifeStatus(actualYears, life, written) : { actual: "—", norm: pv(v, (suffix === "" ? PC.akbLife : PC.akb2Life) as number) || "—", remaining: "—", status: written ? ("expired" as const) : ("ok" as const), reason: written || "—" };
+        const lifeInfo =
+          life > 0
+            ? lifeStatus(actualYears, life, written)
+            : {
+                actual: "—",
+                norm:
+                  pv(v, (suffix === "" ? PC.akbLife : PC.akb2Life) as number) ||
+                  "—",
+                remaining: "—",
+                status: written ? ("expired" as const) : ("ok" as const),
+                reason: written || "—",
+              };
         items.push({
           ...base(v),
           id: `${v.id}:battery:${p}`,
           exportKind: "battery",
           item: brand || "АКБ",
           itemDetail: detail,
-          quantity: toInt(pv(v, (suffix === "" ? PC.akbQty : PC.akb2Qty) as number)) || undefined,
+          quantity:
+            toInt(pv(v, (suffix === "" ? PC.akbQty : PC.akb2Qty) as number)) ||
+            undefined,
           numbers: pv(v, suffix === "" ? PC.akbNumber : PC.akb2Number),
           installDate: installed,
           manufactured: pv(v, suffix === "" ? PC.akbMade : PC.akb2Made),
@@ -277,34 +377,77 @@ function buildItems(kind: WriteOffKind, vehicles: Vehicle[]): WriteOffItem[] {
         });
       }
     } else if (kind === "tires") {
-      for (const [suffix, detail] of [["", "Основная"], ["2", "Дополнительная"]] as const) {
+      for (const [suffix, detail] of [
+        ["", "Основная"],
+        ["2", "Дополнительная"],
+      ] as const) {
         const p = suffix === "" ? PC.tireSpec : PC.tire2Spec;
         const spec = pv(v, p);
         const written = pv(v, suffix === "" ? PC.tireWritten : PC.tire2Written);
         if (!spec && !written) continue;
-        const installKmText = pv(v, suffix === "" ? PC.tireOdometer : PC.tire2Odometer);
-        const installKm = Number(installKmText.replace(/\s/g, "").replace(",", "."));
-        const normKm = toInt(pv(v, (suffix === "" ? PC.tireNorm : PC.tire2Norm) as number));
-        const fileRemaining = pv(v, (suffix === "" ? PC.tireRemaining : PC.tire2Remaining) as number);
-        const actualKm = installKmText && Number.isFinite(installKm) && installKm >= 0
-          ? Math.max(0, v.mileage - installKm) : null;
-        const remainingKm = fileRemaining ? toInt(fileRemaining) : normKm > 0 && actualKm !== null ? normKm - actualKm : 0;
-        const status: WriteOffItem["status"] = written || remainingKm < 0 ? "expired" : remainingKm < normKm * 0.2 ? "warning" : "ok";
+        const installKmText = pv(
+          v,
+          suffix === "" ? PC.tireOdometer : PC.tire2Odometer,
+        );
+        const installKm = Number(
+          installKmText.replace(/\s/g, "").replace(",", "."),
+        );
+        const normKm = toInt(
+          pv(v, (suffix === "" ? PC.tireNorm : PC.tire2Norm) as number),
+        );
+        const fileRemaining = pv(
+          v,
+          (suffix === "" ? PC.tireRemaining : PC.tire2Remaining) as number,
+        );
+        const actualKm =
+          installKmText && Number.isFinite(installKm) && installKm >= 0
+            ? Math.max(0, v.mileage - installKm)
+            : null;
+        const remainingKm = fileRemaining
+          ? toInt(fileRemaining)
+          : normKm > 0 && actualKm !== null
+            ? normKm - actualKm
+            : 0;
+        const status: WriteOffItem["status"] =
+          written || remainingKm < 0
+            ? "expired"
+            : remainingKm < normKm * 0.2
+              ? "warning"
+              : "ok";
         items.push({
           ...base(v),
           id: `${v.id}:tire:${p}`,
           exportKind: "tire",
           item: spec || "Шины",
           itemDetail: detail,
-          quantity: toInt(pv(v, (suffix === "" ? PC.tireQty : PC.tire2Qty) as number)) || undefined,
-          numbers: pv(v, (suffix === "" ? PC.tireNumbers : PC.tire2Numbers) as number),
-          installDate: pv(v, (suffix === "" ? PC.tireInstalled : PC.tire2Installed) as number),
+          quantity:
+            toInt(
+              pv(v, (suffix === "" ? PC.tireQty : PC.tire2Qty) as number),
+            ) || undefined,
+          numbers: pv(
+            v,
+            (suffix === "" ? PC.tireNumbers : PC.tire2Numbers) as number,
+          ),
+          installDate: pv(
+            v,
+            (suffix === "" ? PC.tireInstalled : PC.tire2Installed) as number,
+          ),
           serviceLife: normKm ? `${normKm.toLocaleString("ru-RU")} км` : "—",
           norm: normKm ? normKm.toLocaleString("ru-RU") : "—",
           actual: actualKm?.toLocaleString("ru-RU") ?? "—",
-          remaining: written ? "списано" : remainingKm < 0 ? `просрочено на ${Math.abs(remainingKm).toLocaleString("ru-RU")} км` : remainingKm.toLocaleString("ru-RU"),
+          remaining: written
+            ? "списано"
+            : remainingKm < 0
+              ? `просрочено на ${Math.abs(remainingKm).toLocaleString("ru-RU")} км`
+              : remainingKm.toLocaleString("ru-RU"),
           status,
-          reason: written || (remainingKm < 0 ? `Пробег превышен (${(normKm + Math.abs(remainingKm)).toLocaleString("ru-RU")} км)` : status === "warning" ? "Остаток ресурса менее 20%" : "—"),
+          reason:
+            written ||
+            (remainingKm < 0
+              ? `Пробег превышен (${(normKm + Math.abs(remainingKm)).toLocaleString("ru-RU")} км)`
+              : status === "warning"
+                ? "Остаток ресурса менее 20%"
+                : "—"),
         });
       }
     } else if (kind === "headsets") {
@@ -336,8 +479,20 @@ function buildItems(kind: WriteOffKind, vehicles: Vehicle[]): WriteOffItem[] {
       }
     } else {
       for (const [name, installedCol, lifeCol, writtenCol, fallback] of [
-        ["Тент", PC.tentInstalled, PC.tentLife, PC.tentWritten, v.type === "tracked" ? 6 : 5],
-        ["Брезент", PC.tarpInstalled, PC.tarpLife, PC.tarpWritten, v.type === "tracked" ? 6 : 5],
+        [
+          "Тент",
+          PC.tentInstalled,
+          PC.tentLife,
+          PC.tentWritten,
+          v.type === "tracked" ? 6 : 5,
+        ],
+        [
+          "Брезент",
+          PC.tarpInstalled,
+          PC.tarpLife,
+          PC.tarpWritten,
+          v.type === "tracked" ? 6 : 5,
+        ],
       ] as const) {
         const installed = pv(v, installedCol);
         const written = pv(v, writtenCol);
@@ -380,7 +535,10 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
   const data = useMemo(() => buildItems(kind, vehicles), [kind, vehicles]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<WriteOffItem["id"]>>(new Set());
-  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: "vehicle", dir: 1 });
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({
+    key: "vehicle",
+    dir: 1,
+  });
 
   const filteredData = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -397,17 +555,23 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
   const sortedData = useMemo(() => {
     const list = [...filteredData];
     if (sort.key !== "vehicle") {
+      const key = sort.key as keyof WriteOffItem;
       list.sort((a, b) => {
-        const aVal = (a as any)[sort.key] || "";
-        const bVal = (b as any)[sort.key] || "";
-        return String(aVal) > String(bVal) ? 1 : String(aVal) < String(bVal) ? -1 : 0;
+        const aVal = a[key] || "";
+        const bVal = b[key] || "";
+        return String(aVal) > String(bVal)
+          ? 1
+          : String(aVal) < String(bVal)
+            ? -1
+            : 0;
       });
     }
     if (sort.dir === -1) list.reverse();
     return list;
   }, [filteredData, sort]);
 
-  const allSelected = sortedData.length > 0 && sortedData.every((item) => selected.has(item.id));
+  const allSelected =
+    sortedData.length > 0 && sortedData.every((item) => selected.has(item.id));
   const selectedItems = data.filter((item) => selected.has(item.id));
   const selectedCount = selectedItems.length;
   const [exporting, setExporting] = useState(false);
@@ -438,11 +602,16 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
         const rows = items.map((item) => {
           const vehicleId = Number(item.sourceVehicleId);
           if (!Number.isSafeInteger(vehicleId) || vehicleId < 1) {
-            throw new Error(`Некорректный идентификатор машины «${item.vehicle}»`);
+            throw new Error(
+              `Некорректный идентификатор машины «${item.vehicle}»`,
+            );
           }
-          const name = item.item === "Брезент" ? "Брезент укрывочный"
-            : group === "battery" && !/^АКБ(?:\s|$)/i.test(item.item) ? `АКБ ${item.item}`
-            : item.item;
+          const name =
+            item.item === "Брезент"
+              ? "Брезент укрывочный"
+              : group === "battery" && !/^АКБ(?:\s|$)/i.test(item.item)
+                ? `АКБ ${item.item}`
+                : item.item;
           return {
             vehicleId,
             material: [name, item.numbers].filter(Boolean).join("\n"),
@@ -454,21 +623,30 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
             reason: item.reason,
           };
         });
-        const response = await fetch(`/api/documents/${group}-${action}/export`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date, rows, source: "inventory" }),
-        });
+        const response = await fetch(
+          `/api/documents/${group}-${action}/export`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ date, rows, source: "inventory" }),
+          },
+        );
         if (!response.ok) {
           const error = await response.json().catch(() => null);
-          throw new Error(error?.error || `Не удалось сформировать акт (HTTP ${response.status})`);
+          throw new Error(
+            error?.error ||
+              `Не удалось сформировать акт (HTTP ${response.status})`,
+          );
         }
 
         const first = items[0];
         const moreVehicles = new Set(rows.map((row) => row.vehicleId)).size - 1;
         const vehicle = [first.vehicle, first.vehiclePlate || first.vehicleId]
-          .filter(Boolean).join(" ").replace(/[<>:"/\\|?*]/g, "_");
-        const title = action === "change" ? "Акт изменения состояния" : "Акт списания";
+          .filter(Boolean)
+          .join(" ")
+          .replace(/[<>:"/\\|?*]/g, "_");
+        const title =
+          action === "change" ? "Акт изменения состояния" : "Акт списания";
         const fileName = `${title} ${labels[group]} - ${vehicle}${moreVehicles ? ` и ещё ${moreVehicles}` : ""}.docx`;
         documents.push({ fileName, blob: await response.blob() });
       }
@@ -483,13 +661,18 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : "Не удалось скачать акт");
+      setExportError(
+        error instanceof Error ? error.message : "Не удалось скачать акт",
+      );
     } finally {
       setExporting(false);
     }
   }
 
-  const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
+  const toggleSort = (key: string) =>
+    setSort((s) =>
+      s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 },
+    );
 
   return (
     <div>
@@ -523,36 +706,74 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
       <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
         {(() => {
           const expired = data.filter((i) => i.status === "expired");
-          const expiredVehicles = new Set(expired.map((i) => i.vehiclePlate)).size;
+          const expiredVehicles = new Set(expired.map((i) => i.vehiclePlate))
+            .size;
           const cards =
             kind === "akb" || kind === "tires"
               ? [
-                  { label: kind === "akb" ? "МАШИН ТРЕБУЮТ ЗАМЕНЫ АКБ" : "МАШИН ТРЕБУЮТ ЗАМЕНЫ ШИН", value: expiredVehicles },
-                  { label: kind === "akb" ? "ГРУПП АККУМУЛЯТОРОВ" : "ГРУПП ШИН", value: data.length },
+                  {
+                    label:
+                      kind === "akb"
+                        ? "МАШИН ТРЕБУЮТ ЗАМЕНЫ АКБ"
+                        : "МАШИН ТРЕБУЮТ ЗАМЕНЫ ШИН",
+                    value: expiredVehicles,
+                  },
+                  {
+                    label: kind === "akb" ? "ГРУПП АККУМУЛЯТОРОВ" : "ГРУПП ШИН",
+                    value: data.length,
+                  },
                 ]
               : [
                   { label: "ПОЗИЦИЙ В ПАСПОРТАХ", value: data.length },
                   { label: "ПОДЛЕЖАТ СПИСАНИЮ", value: expired.length },
-                  { label: "МАШИН С ПРОСРОЧЕННЫМ ИМУЩЕСТВОМ", value: expiredVehicles },
+                  {
+                    label: "МАШИН С ПРОСРОЧЕННЫМ ИМУЩЕСТВОМ",
+                    value: expiredVehicles,
+                  },
                 ];
-          return cards.map((card, idx) => <StatCard key={idx} label={card.label} value={card.value} />);
+          return cards.map((card, idx) => (
+            <StatCard key={idx} label={card.label} value={card.value} />
+          ));
         })()}
       </div>
 
-      <p className="mb-4 text-xs text-muted-foreground">{kind === "tarps"
-        ? "В акт Word попадут только отмеченные позиции."
-        : config.infoText}</p>
-      {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
+      <p className="mb-4 text-xs text-muted-foreground">
+        {kind === "tarps"
+          ? "В акт Word попадут только отмеченные позиции."
+          : config.infoText}
+      </p>
+      {exportError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {exportError}
+        </p>
+      )}
 
       <Panel className="mb-4 flex flex-wrap gap-2 p-3">
-        <Button variant="outline" onClick={() => setSelected(allSelected ? new Set() : new Set(sortedData.map((item) => item.id)))}>
+        <Button
+          variant="outline"
+          onClick={() =>
+            setSelected(
+              allSelected
+                ? new Set()
+                : new Set(sortedData.map((item) => item.id)),
+            )
+          }
+        >
           {allSelected ? "Снять выбор" : "Выбрать все"}
         </Button>
         <span className="flex items-center text-sm text-muted-foreground">
-          Выбрано {kind === "akb" || kind === "tires" ? "машин" : "позиций"}: {selectedCount} из {data.length}
+          Выбрано {kind === "akb" || kind === "tires" ? "машин" : "позиций"}:{" "}
+          {selectedCount} из {data.length}
         </span>
-        <Input className="w-80" placeholder={`Поиск: марка, номер, ${itemLabel.toLowerCase()}...`} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <span className="ml-auto text-xs text-muted-foreground">Показано: {sortedData.length} из {data.length}</span>
+        <Input
+          className="w-80"
+          placeholder={`Поиск: марка, номер, ${itemLabel.toLowerCase()}...`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <span className="ml-auto text-xs text-muted-foreground">
+          Показано: {sortedData.length} из {data.length}
+        </span>
       </Panel>
 
       <Panel className="thin-scroll max-h-[calc(100vh-24rem)] overflow-auto">
@@ -564,7 +785,13 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
                   type="checkbox"
                   aria-label="Выбрать все"
                   checked={allSelected}
-                  onChange={() => setSelected(allSelected ? new Set() : new Set(sortedData.map((item) => item.id)))}
+                  onChange={() =>
+                    setSelected(
+                      allSelected
+                        ? new Set()
+                        : new Set(sortedData.map((item) => item.id)),
+                    )
+                  }
                 />
               </th>
               {config.columns.map((col) => (
@@ -573,7 +800,10 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
                   style={{ minWidth: col.width, maxWidth: col.width }}
                   className="th-cell px-3 py-3 align-middle"
                 >
-                  <button onClick={() => toggleSort(col.key)} className="flex w-full items-center gap-2 text-left">
+                  <button
+                    onClick={() => toggleSort(col.key)}
+                    className="flex w-full items-center gap-2 text-left"
+                  >
                     <span>{col.label}</span>
                     <ArrowUpDown className="h-3 w-3 shrink-0 text-muted-foreground" />
                   </button>
@@ -583,7 +813,13 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
           </thead>
           <tbody>
             {sortedData.map((item) => (
-              <tr key={item.id} className={cn("border-b border-border", selected.has(item.id) && "bg-accent")}>
+              <tr
+                key={item.id}
+                className={cn(
+                  "border-b border-border",
+                  selected.has(item.id) && "bg-accent",
+                )}
+              >
                 <td className="px-3 py-3 text-center">
                   <input
                     type="checkbox"
@@ -601,11 +837,17 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
                 </td>
                 <td className="px-3 py-3">
                   <div className="font-medium">{item.vehicle}</div>
-                  <div className="text-xs text-muted-foreground">{item.vehiclePlate}, {item.vehicleId}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {item.vehiclePlate}, {item.vehicleId}
+                  </div>
                 </td>
                 <td className="px-3 py-3">
                   <div>{item.item}</div>
-                  {item.itemDetail && <div className="text-xs text-muted-foreground">{item.itemDetail}</div>}
+                  {item.itemDetail && (
+                    <div className="text-xs text-muted-foreground">
+                      {item.itemDetail}
+                    </div>
+                  )}
                 </td>
                 {kind === "akb" || kind === "tires" ? (
                   <>
@@ -627,7 +869,14 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
                     <td className="px-3 py-3">{item.installDate}</td>
                     <td className="px-3 py-3">{item.actual}</td>
                     <td className="px-3 py-3">{item.norm}</td>
-                    <td className={cn("px-3 py-3", item.status === "expired" && "text-destructive")}>{item.remaining}</td>
+                    <td
+                      className={cn(
+                        "px-3 py-3",
+                        item.status === "expired" && "text-destructive",
+                      )}
+                    >
+                      {item.remaining}
+                    </td>
                     <td className="px-3 py-3">
                       {item.status === "expired" && (
                         <span className="inline-flex rounded-full bg-destructive/10 px-2 py-1 text-xs text-destructive">
@@ -652,7 +901,10 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
             ))}
             {sortedData.length === 0 && (
               <tr>
-                <td colSpan={config.columns.length + 1} className="py-10 text-center text-muted-foreground">
+                <td
+                  colSpan={config.columns.length + 1}
+                  className="py-10 text-center text-muted-foreground"
+                >
                   Записи не найдены
                 </td>
               </tr>

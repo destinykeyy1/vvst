@@ -22,7 +22,10 @@ export function unlockSection(_section: string) {
 }
 
 export function useSectionUnlocked(_section: string) {
-  const [state, setState] = useState<{ ready: boolean; unlocked: boolean }>({ ready: false, unlocked: false });
+  const [state, setState] = useState<{ ready: boolean; unlocked: boolean }>({
+    ready: false,
+    unlocked: false,
+  });
   useEffect(() => {
     const update = () => setState({ ready: true, unlocked: read() });
     update();

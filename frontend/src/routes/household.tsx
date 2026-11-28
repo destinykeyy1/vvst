@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { SchedulePage } from "@/components/pages/SchedulePage";
 import { PasswordGate } from "@/components/PasswordGate";
 

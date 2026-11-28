@@ -1,19 +1,21 @@
 import {
+  type FormEvent,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
-  type FormEvent,
-  type ReactNode,
 } from "react";
+
 import {
+  type AccessScope,
+  type AccessStatus,
   apiAccessLogin,
   apiAccessSetup,
   apiAccessStatus,
   AuthError,
-  type AccessScope,
-  type AccessStatus,
 } from "@/lib/api";
 import { unlockSection, useSectionUnlocked } from "@/lib/unlock";
+
 import { Button, Input, Panel } from "./ui-kit";
 
 const SECTION_SCOPES: Record<string, AccessScope> = {
@@ -157,7 +159,7 @@ export function PasswordGate({
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
           {statusFailed && (
             <p className="mt-4 text-sm text-destructive">
-              Сервер недоступен. Запустите Military Planner.
+              Сервер недоступен. Запустите приложение Планирование ВВСТ.
             </p>
           )}
           <Button type="submit" className="mt-6 w-full" disabled={busy}>

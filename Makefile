@@ -1,9 +1,13 @@
+SHELL := bash
 .DEFAULT_GOAL := help
+
+BUN ?= $(shell for c in "$$HOME/.bun/bin/bun.exe" "$$(cygpath -u "$$USERPROFILE" 2>/dev/null)/.bun/bin/bun.exe"; do [ -x "$$c" ] && printf '%s' "$$c" && break; done)
+RUFF ?= .venv/Scripts/ruff.exe
 
 PORTABLE_OUTPUT ?= portable\MilitaryPlanner
 PORTABLE_EXE = $(PORTABLE_OUTPUT)\MilitaryPlanner.exe
 
-.PHONY: help build run compile compilezip portable stop docker-run docker-stop portable-stop
+.PHONY: help build run compile compilezip portable stop docker-run docker-stop portable-stop format lint fmt-check
 
 help:
 	@echo "make build                 Build Docker images"
@@ -14,6 +18,9 @@ help:
 	@echo "make portable              Start the portable application"
 	@echo "make stop                  Stop Docker services"
 	@echo "make stop PORTABLE=1       Stop the portable application"
+	@echo "make format                Auto-format frontend (prettier+eslint) and backend (ruff)"
+	@echo "make lint                  Run linters without fixing"
+	@echo "make fmt-check             Check formatting without writing changes"
 
 build:
 	docker compose build
@@ -35,6 +42,19 @@ portable:
 
 portable-stop:
 	powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$$exe = '$(PORTABLE_EXE)'; if (-not (Test-Path -LiteralPath $$exe -PathType Leaf)) { throw 'Portable executable not found. Run make compile first.' }; & $$exe --stop; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }"
+
+format:
+	cd frontend && "$(BUN)" x prettier --write . && "$(BUN)" x eslint . --fix
+	"$(RUFF)" format .
+	"$(RUFF)" check --fix .
+
+lint:
+	cd frontend && "$(BUN)" x eslint .
+	"$(RUFF)" check .
+
+fmt-check:
+	cd frontend && "$(BUN)" x prettier --check . && "$(BUN)" x eslint .
+	"$(RUFF)" format --check . && "$(RUFF)" check .
 
 ifeq ($(PORTABLE),1)
 run: portable

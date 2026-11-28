@@ -1,14 +1,18 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Save, RefreshCw } from "lucide-react";
-import { Button, Input, Modal } from "@/components/ui-kit";
-import { PasswordGate } from "@/components/PasswordGate";
-import { apiGetVehicleDetails, apiPutVehicleDetails, ApiError, type VehicleDetails } from "@/lib/api";
-import { useAppState } from "@/lib/store";
-import { CARD_FIELDS, ABSENT } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+
+import { PasswordGate } from "@/components/PasswordGate";
+import { Button, Input, Modal } from "@/components/ui-kit";
+import {
+  ApiError,
+  apiGetVehicleDetails,
+  apiPutVehicleDetails,
+  type VehicleDetails,
+} from "@/lib/api";
+import { useAppState } from "@/lib/store";
+import { ABSENT, CARD_FIELDS } from "@/lib/types";
 
 export const Route = createFileRoute("/card/$vehicleId")({
   component: () => (
@@ -40,8 +44,8 @@ const passportRows: Record<string, string> = {
   "Номера шин": "29",
   "Наработка с начала эксплуатации": "30",
   "Группа эксплуатации": "31",
-  "Подразделение": "32",
-  "Закрепленный водитель (механик-водитель)": "33"
+  Подразделение: "32",
+  "Закрепленный водитель (механик-водитель)": "33",
 };
 
 function CardDetailPage() {
@@ -49,7 +53,11 @@ function CardDetailPage() {
   const navigate = useNavigate();
   const numVehicleId = parseInt(vehicleId, 10);
 
-  const { data: details, isLoading, refetch } = useQuery({
+  const {
+    data: details,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["vehicle-details", numVehicleId],
     queryFn: async (): Promise<VehicleDetails> => {
       try {
@@ -70,7 +78,9 @@ function CardDetailPage() {
     },
   });
 
-  const vehicle = useAppState((s) => s.vehicles.find((v) => v.id === numVehicleId));
+  const vehicle = useAppState((s) =>
+    s.vehicles.find((v) => v.id === numVehicleId),
+  );
 
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -125,19 +135,38 @@ function CardDetailPage() {
       "Марка машины": certificate?.brandModel || vehicle?.brand,
       "Заводской номер": certificate?.factoryNumber,
       "Идентификационный номер (VIN)": certificate?.vin,
-      "Номер шасси": certificate?.chassisNumber, "Номер кузова": certificate?.bodyNumber,
-      "Номер кабины": certificate?.cabinNumber, "Номер кунга": certificate?.kungNumber,
-      "Номер корпуса": certificate?.hullNumber, "Номер башни": certificate?.turretNumber,
-      "Марка двигателя": certificate?.engineBrand, "Номер двигателя": certificate?.engineNumber,
-      "Год выпуска": certificate?.yearOfManufacture || vehicle?.year || undefined,
-      "Государственный регистрационный знак": certificate?.regNumber || vehicle?.plate,
+      "Номер шасси": certificate?.chassisNumber,
+      "Номер кузова": certificate?.bodyNumber,
+      "Номер кабины": certificate?.cabinNumber,
+      "Номер кунга": certificate?.kungNumber,
+      "Номер корпуса": certificate?.hullNumber,
+      "Номер башни": certificate?.turretNumber,
+      "Марка двигателя": certificate?.engineBrand,
+      "Номер двигателя": certificate?.engineNumber,
+      "Год выпуска":
+        certificate?.yearOfManufacture || vehicle?.year || undefined,
+      "Государственный регистрационный знак":
+        certificate?.regNumber || vehicle?.plate,
       "Группа эксплуатации": certificate?.usageGroup || vehicle?.group,
-      "Подразделение": certificate?.subdivision || vehicle?.unit,
+      Подразделение: certificate?.subdivision || vehicle?.unit,
       "Дата ввода в эксплуатацию": vehicle?.commissionDate,
-      "Закреплённый водитель": vehicle?.assignedTo
+      "Закреплённый водитель": vehicle?.assignedTo,
     };
-    const values = [certificate?.individualCardFields?.[key], certificate?.individualCardFields?.[field], vehicle?.details[field], certificate?.extraFields?.find(item => item.name === field)?.value, fallback[field]];
-    return String(values.find(value => value != null && String(value).trim() && String(value).trim().toUpperCase() !== ABSENT) ?? "");
+    const values = [
+      certificate?.individualCardFields?.[key],
+      certificate?.individualCardFields?.[field],
+      vehicle?.details[field],
+      certificate?.extraFields?.find((item) => item.name === field)?.value,
+      fallback[field],
+    ];
+    return String(
+      values.find(
+        (value) =>
+          value != null &&
+          String(value).trim() &&
+          String(value).trim().toUpperCase() !== ABSENT,
+      ) ?? "",
+    );
   };
 
   const handleFieldChange = (field: string, value: string) => {
@@ -148,24 +177,99 @@ function CardDetailPage() {
   };
 
   const close = () => navigate({ to: "/card" });
-  return <Modal open onClose={close} size="lg" title="Индивидуальная карточка ВВСТ"
-    subtitle={[vehicle?.brand, vehicle?.plate].filter(Boolean).join(" · ")}
-    footer={editing ? <><Button variant="outline" onClick={() => { setEdited({}); setEditing(false); }}>Отмена</Button><Button disabled={saving || !hasChanges} onClick={handleSave}>Сохранить</Button></> : <Button disabled={!details} onClick={() => setEditing(true)}>Редактировать</Button>}>
-    {isLoading ? "Загрузка…" : !details ? "Не удалось загрузить карточку" : <>
-      <div className="border border-neutral-300 py-3 text-center text-sm">
-        <div className="eyebrow">Учётная карточка</div>
-        <div className="mt-1 font-semibold">{vehicle?.brand}</div>
-        Государственный регистрационный знак: {vehicle?.plate}
-      </div>
-      <div className="my-3 flex justify-end"><Button variant="outline" aria-pressed={hideAbsent} onClick={() => setHideAbsent(!hideAbsent)}>{hideAbsent ? "Показать отсутствующее" : "Скрыть отсутствующее"}</Button></div>
-      <table className="w-full border-collapse text-sm [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2">
-        <thead className="bg-neutral-100 text-left text-xs uppercase text-neutral-600"><tr><th>№</th><th>Наименование данных</th><th>Сведения</th></tr></thead>
-        <tbody>{Array.from(new Set([...CARD_FIELDS, ...Object.keys(passportRows)])).map((field, i) => {
-          const value = getFieldValue(field) || (field === "Марка машины" ? vehicle?.brand : "") || "";
-          if (hideAbsent && !value.trim() && !editing) return null;
-          return <tr key={field} className="even:bg-neutral-50"><td className="w-14 text-center text-neutral-500">{i + 1}</td><td className="w-2/5">{field}</td><td>{editing ? <Input aria-label={field} value={value} onChange={e => handleFieldChange(field, e.target.value)} /> : value || ABSENT}</td></tr>;
-        })}</tbody>
-      </table>
-    </>}
-  </Modal>;
+  return (
+    <Modal
+      open
+      onClose={close}
+      size="lg"
+      title="Индивидуальная карточка ВВСТ"
+      subtitle={[vehicle?.brand, vehicle?.plate].filter(Boolean).join(" · ")}
+      footer={
+        editing ? (
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEdited({});
+                setEditing(false);
+              }}
+            >
+              Отмена
+            </Button>
+            <Button disabled={saving || !hasChanges} onClick={handleSave}>
+              Сохранить
+            </Button>
+          </>
+        ) : (
+          <Button disabled={!details} onClick={() => setEditing(true)}>
+            Редактировать
+          </Button>
+        )
+      }
+    >
+      {isLoading ? (
+        "Загрузка…"
+      ) : !details ? (
+        "Не удалось загрузить карточку"
+      ) : (
+        <>
+          <div className="border border-neutral-300 py-3 text-center text-sm">
+            <div className="eyebrow">Учётная карточка</div>
+            <div className="mt-1 font-semibold">{vehicle?.brand}</div>
+            Государственный регистрационный знак: {vehicle?.plate}
+          </div>
+          <div className="my-3 flex justify-end">
+            <Button
+              variant="outline"
+              aria-pressed={hideAbsent}
+              onClick={() => setHideAbsent(!hideAbsent)}
+            >
+              {hideAbsent ? "Показать отсутствующее" : "Скрыть отсутствующее"}
+            </Button>
+          </div>
+          <table className="w-full border-collapse text-sm [&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:px-3 [&_th]:py-2">
+            <thead className="bg-neutral-100 text-left text-xs uppercase text-neutral-600">
+              <tr>
+                <th>№</th>
+                <th>Наименование данных</th>
+                <th>Сведения</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from(
+                new Set([...CARD_FIELDS, ...Object.keys(passportRows)]),
+              ).map((field, i) => {
+                const value =
+                  getFieldValue(field) ||
+                  (field === "Марка машины" ? vehicle?.brand : "") ||
+                  "";
+                if (hideAbsent && !value.trim() && !editing) return null;
+                return (
+                  <tr key={field} className="even:bg-neutral-50">
+                    <td className="w-14 text-center text-neutral-500">
+                      {i + 1}
+                    </td>
+                    <td className="w-2/5">{field}</td>
+                    <td>
+                      {editing ? (
+                        <Input
+                          aria-label={field}
+                          value={value}
+                          onChange={(e) =>
+                            handleFieldChange(field, e.target.value)
+                          }
+                        />
+                      ) : (
+                        value || ABSENT
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Modal>
+  );
 }

@@ -1,13 +1,14 @@
-import { downloadJournalPdf } from "@/lib/journalPdf";
-import { currentEngineHours } from "@/lib/engineHours";
-import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useRef, useState } from "react";
 import { toast } from "sonner";
+
 import { Button, Field, Input, Modal } from "@/components/ui-kit";
 import { apiGetCollection, apiJournalAction } from "@/lib/api";
-import { setState } from "@/lib/store";
 import { vehicleFromDto } from "@/lib/backendMap";
+import { currentEngineHours } from "@/lib/engineHours";
+import { downloadJournalPdf } from "@/lib/journalPdf";
+import { setState } from "@/lib/store";
 import type { JournalEntry, JournalRow, VehicleDto } from "@/lib/types";
 
 export const Route = createFileRoute("/journal")({
@@ -18,21 +19,13 @@ type Entry = Omit<JournalRow, "id" | "closedAt">;
 type FormMode = "departure" | "arrival" | "edit";
 type EditorState = { mode: FormMode; row: JournalRow | null; entry: Entry };
 
-type RegistryVehicle = {
-  id: number;
-  brand: string;
-  regNumber: string;
-  location: string;
-  currentMileage: number;
-  passportData?: { header: string; value: unknown }[] | null;
-};
-
 type RegistryVehicleDetails = {
   vehicleId: number;
   certificate: { subdivision?: string } | null;
 };
 
-const formLabel = "block text-xs font-normal uppercase leading-4 text-[#737373]";
+const formLabel =
+  "block text-xs font-normal uppercase leading-4 text-[#737373]";
 const formSelect =
   "h-[38px] w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50";
 const returnDeadlines = ["15:00", "18:00"];
@@ -74,26 +67,72 @@ const VEHICLE_COLUMNS: Column[] = [
 ];
 
 const DEPARTURE_COLUMNS: Column[] = [
-  { key: "departureCondition", label: "Техническое состояние машины", width: 176 },
-  { key: "departureSeal", label: "Исправность и опломбирование спидометра", width: 224 },
-  { key: "departureOdometer", label: "Показания спидометра", width: 144, type: "number" },
-  { key: "departureEngineHours", label: "Показания счётчика моточасов", width: 168, type: "number" },
+  {
+    key: "departureCondition",
+    label: "Техническое состояние машины",
+    width: 176,
+  },
+  {
+    key: "departureSeal",
+    label: "Исправность и опломбирование спидометра",
+    width: 224,
+  },
+  {
+    key: "departureOdometer",
+    label: "Показания спидометра",
+    width: 144,
+    type: "number",
+  },
+  {
+    key: "departureEngineHours",
+    label: "Показания счётчика моточасов",
+    width: 168,
+    type: "number",
+  },
   { key: "departureTime", label: "Время, ч., мин.", width: 120, type: "time" },
 ];
 
 const TRIP_COLUMNS: Column[] = [
-  { key: "purpose", label: "Цель выезда и маршрут движения", width: 240, type: "textarea" },
+  {
+    key: "purpose",
+    label: "Цель выезда и маршрут движения",
+    width: 240,
+    type: "textarea",
+  },
   { key: "authority", label: "В чьё распоряжение", width: 176 },
-  { key: "returnDeadline", label: "Время возвращения", width: 144, type: "time" },
+  {
+    key: "returnDeadline",
+    label: "Время возвращения",
+    width: 144,
+    type: "time",
+  },
 ];
 
 const ARRIVAL_COLUMNS: Column[] = [
   { key: "arrivalDate", label: "Дата", width: 112, type: "date" },
   { key: "arrivalTime", label: "Время, ч., мин.", width: 120, type: "time" },
-  { key: "arrivalCondition", label: "Техническое состояние машины", width: 176 },
-  { key: "arrivalSeal", label: "Исправность и опломбирование спидометра", width: 224 },
-  { key: "arrivalOdometer", label: "Показания спидометра", width: 144, type: "number" },
-  { key: "arrivalEngineHours", label: "Показания счётчика моточасов", width: 168, type: "number" },
+  {
+    key: "arrivalCondition",
+    label: "Техническое состояние машины",
+    width: 176,
+  },
+  {
+    key: "arrivalSeal",
+    label: "Исправность и опломбирование спидометра",
+    width: 224,
+  },
+  {
+    key: "arrivalOdometer",
+    label: "Показания спидометра",
+    width: 144,
+    type: "number",
+  },
+  {
+    key: "arrivalEngineHours",
+    label: "Показания счётчика моточасов",
+    width: 168,
+    type: "number",
+  },
 ];
 
 const REMARKS: Column = {
@@ -126,8 +165,14 @@ const COLUMN_BLOCKS: { label?: string; columns: Column[] }[] = [
   { label: "Примечания", columns: [REMARKS] },
 ];
 
-const groupedColumns = COLUMN_BLOCKS.flatMap(({ label, columns }) => label ? columns : []);
-const tableColumns = [...MAIN_COLUMNS, ...COLUMN_BLOCKS.flatMap(({ columns }) => columns), DUTY_OFFICER];
+const groupedColumns = COLUMN_BLOCKS.flatMap(({ label, columns }) =>
+  label ? columns : [],
+);
+const tableColumns = [
+  ...MAIN_COLUMNS,
+  ...COLUMN_BLOCKS.flatMap(({ columns }) => columns),
+  DUTY_OFFICER,
+];
 
 async function journalRequest<T>(path: string, body: object): Promise<T> {
   const response = await fetch(`/api/journal/${path}`, {
@@ -136,7 +181,8 @@ async function journalRequest<T>(path: string, body: object): Promise<T> {
     body: JSON.stringify(body),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Не удалось выполнить действие.");
+  if (!response.ok)
+    throw new Error(result.error || "Не удалось выполнить действие.");
   return result;
 }
 
@@ -201,7 +247,12 @@ const DEPARTURE_SUMMARY_KEYS = [
 type JournalAction =
   | { action: "create"; fields: Partial<Entry> }
   | { action: "return"; id: JournalRow["id"]; fields: Partial<Entry> }
-  | { action: "edit"; id: JournalRow["id"]; fields: Partial<Entry>; password?: string }
+  | {
+      action: "edit";
+      id: JournalRow["id"];
+      fields: Partial<Entry>;
+      password?: string;
+    }
   | { action: "delete"; id: JournalRow["id"]; password?: string };
 
 function saveJournalAction(action: JournalAction) {
@@ -231,9 +282,11 @@ function normalizeSubdivision(value?: string | null) {
 }
 
 function newestFirst(a: JournalRow, b: JournalRow) {
-  return b.date.localeCompare(a.date) ||
+  return (
+    b.date.localeCompare(a.date) ||
     (b.departureTime || "").localeCompare(a.departureTime || "") ||
-    Number(b.id) - Number(a.id);
+    Number(b.id) - Number(a.id)
+  );
 }
 
 function displayDate(value: string) {
@@ -242,7 +295,9 @@ function displayDate(value: string) {
 }
 
 function isClosed(row: JournalRow | null | undefined) {
-  const legacyFlag = (row as (JournalRow & { closed?: unknown }) | null | undefined)?.closed;
+  const legacyFlag = (
+    row as (JournalRow & { closed?: unknown }) | null | undefined
+  )?.closed;
   return Boolean(row?.closedAt) || legacyFlag === true;
 }
 
@@ -254,7 +309,8 @@ function toEntry(row: JournalRow): Entry {
 function displayCell(row: JournalEntry, key: keyof Entry) {
   const value = row[key];
   if (value === null || value === undefined || value === "") return "—";
-  if (key === "date" || key === "arrivalDate") return displayDate(String(value));
+  if (key === "date" || key === "arrivalDate")
+    return displayDate(String(value));
   return String(value);
 }
 
@@ -262,7 +318,8 @@ function DepartureSummary({ row }: { row: JournalRow }) {
   return (
     <dl className="mb-5 grid grid-cols-1 gap-3 rounded-md border border-[#e2e2e2] bg-[#fafafa] p-4 sm:grid-cols-2">
       {DEPARTURE_SUMMARY_KEYS.map((key) => {
-        const label = DEPARTURE_FIELDS.find((column) => column.key === key)?.label ?? key;
+        const label =
+          DEPARTURE_FIELDS.find((column) => column.key === key)?.label ?? key;
         const value = row[key];
         return (
           <div key={key}>
@@ -281,16 +338,26 @@ function arrivalValidationError(entry: Entry) {
   if (entry.arrivalDate && entry.arrivalDate < entry.date) {
     return "Дата прибытия не может быть раньше даты выезда";
   }
-  if (entry.arrivalDate === entry.date && entry.departureTime &&
-      entry.arrivalTime && entry.arrivalTime < entry.departureTime) {
+  if (
+    entry.arrivalDate === entry.date &&
+    entry.departureTime &&
+    entry.arrivalTime &&
+    entry.arrivalTime < entry.departureTime
+  ) {
     return "Время прибытия в день выезда не может быть раньше времени выезда";
   }
-  if (entry.arrivalOdometer != null && entry.departureOdometer != null &&
-      entry.arrivalOdometer < entry.departureOdometer) {
+  if (
+    entry.arrivalOdometer != null &&
+    entry.departureOdometer != null &&
+    entry.arrivalOdometer < entry.departureOdometer
+  ) {
     return "Показание спидометра при прибытии не может быть меньше показания при выезде";
   }
-  if (entry.arrivalEngineHours != null && entry.departureEngineHours != null &&
-      entry.arrivalEngineHours < entry.departureEngineHours) {
+  if (
+    entry.arrivalEngineHours != null &&
+    entry.departureEngineHours != null &&
+    entry.arrivalEngineHours < entry.departureEngineHours
+  ) {
     return "Показание моточасов при прибытии не может быть меньше показания при выезде";
   }
   return null;
@@ -315,7 +382,11 @@ function JournalPage() {
   const [checkingPassword, setCheckingPassword] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: journal = [], isPending, isError } = useQuery({
+  const {
+    data: journal = [],
+    isPending,
+    isError,
+  } = useQuery({
     queryKey: ["journal"],
     queryFn: () => apiGetCollection<JournalEntry>("journal"),
   });
@@ -334,19 +405,24 @@ function JournalPage() {
   });
 
   const subdivisionById = new Map(
-    (detailsQuery.data ?? []).map(({ vehicleId, certificate }) => [
-      vehicleId,
-      normalizeSubdivision(certificate?.subdivision),
-    ] as const),
+    (detailsQuery.data ?? []).map(
+      ({ vehicleId, certificate }) =>
+        [vehicleId, normalizeSubdivision(certificate?.subdivision)] as const,
+    ),
   );
   const fleet = (vehiclesQuery.data ?? []).map((vehicle) => ({
     ...vehicle,
-    subdivision: normalizeSubdivision(vehicle.location) || subdivisionById.get(vehicle.id),
+    subdivision:
+      normalizeSubdivision(vehicle.location) || subdivisionById.get(vehicle.id),
   }));
-  const subdivisions = [...new Set(
-    [normalizeSubdivision(editor?.entry.subdivision), ...fleet.map((vehicle) => vehicle.subdivision)]
-      .filter((value): value is string => Boolean(value)),
-  )].sort((a, b) => a.localeCompare(b, "ru"));
+  const subdivisions = [
+    ...new Set(
+      [
+        normalizeSubdivision(editor?.entry.subdivision),
+        ...fleet.map((vehicle) => vehicle.subdivision),
+      ].filter((value): value is string => Boolean(value)),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "ru"));
   const subdivision = normalizeSubdivision(editor?.entry.subdivision);
   const availableVehicles = subdivision
     ? fleet.filter((vehicle) => vehicle.subdivision === subdivision)
@@ -374,7 +450,10 @@ function JournalPage() {
             queryKey: ["vehicles"],
             queryFn: () => apiGetCollection<VehicleDto>("vehicles"),
           });
-          setState(state => ({ ...state, vehicles: fleet.map(vehicleFromDto) }));
+          setState((state) => ({
+            ...state,
+            vehicles: fleet.map(vehicleFromDto),
+          }));
         } catch {
           toast.error("Запись сохранена. Не удалось обновить перечень ВВСТ.");
         }
@@ -386,7 +465,11 @@ function JournalPage() {
 
   const selected = journal.find((row) => row.id === selectedId);
   const dutyMutation = useMutation({
-    mutationFn: () => journalRequest<{ updated: number }>("save-signature", { date: dutyDate, name: dutyOfficer }),
+    mutationFn: () =>
+      journalRequest<{ updated: number }>("save-signature", {
+        date: dutyDate,
+        name: dutyOfficer,
+      }),
     onSuccess: async ({ updated }) => {
       await queryClient.invalidateQueries({ queryKey: ["journal"] });
       if (updated) toast.success(`Подпись проставлена в записях: ${updated}`);
@@ -396,30 +479,51 @@ function JournalPage() {
   });
 
   const reportPasswordMutation = useMutation({
-    mutationFn: () => journalRequest("verify-password", { password: archivePassword }),
+    mutationFn: () =>
+      journalRequest("verify-password", { password: archivePassword }),
     onSuccess: () => setReportAuthorized(true),
   });
 
   const pdfMutation = useMutation({
     mutationFn: async () => {
       const month = localToday().slice(0, 7);
-      const result = await journalRequest<{ snapshot: string; items: JournalRow[]; removable: number }>(
-        "month-report", { month, password: archivePassword },
-      );
-      if (!result.items.length) throw new Error("За текущий месяц нет завершённых записей с подписью дежурного.");
+      const result = await journalRequest<{
+        snapshot: string;
+        items: JournalRow[];
+        removable: number;
+      }>("month-report", { month, password: archivePassword });
+      if (!result.items.length)
+        throw new Error(
+          "За текущий месяц нет завершённых записей с подписью дежурного.",
+        );
       const header = ({ label: text, width }: Column) => ({ text, width });
-      downloadJournalPdf(`Журнал выхода и возвращения машин ${month}`, [
+      downloadJournalPdf(
+        `Журнал выхода и возвращения машин ${month}`,
         [
-          ...MAIN_COLUMNS.map(header),
-          ...COLUMN_BLOCKS.flatMap(({ label, columns }) => label
-            ? [{ text: label, width: columns.reduce((sum, col) => sum + col.width, 0), span: columns.length }]
-            : columns.map(header)),
-          header(DUTY_OFFICER),
+          [
+            ...MAIN_COLUMNS.map(header),
+            ...COLUMN_BLOCKS.flatMap(({ label, columns }) =>
+              label
+                ? [
+                    {
+                      text: label,
+                      width: columns.reduce((sum, col) => sum + col.width, 0),
+                      span: columns.length,
+                    },
+                  ]
+                : columns.map(header),
+            ),
+            header(DUTY_OFFICER),
+          ],
+          groupedColumns.map(header),
         ],
-        groupedColumns.map(header),
-      ], result.items.sort(newestFirst).map(row =>
-        tableColumns.map(({ key, width }) => ({ width, text: displayCell(row, key) })),
-      ));
+        result.items.sort(newestFirst).map((row) =>
+          tableColumns.map(({ key, width }) => ({
+            width,
+            text: displayCell(row, key),
+          })),
+        ),
+      );
       return { month, snapshot: result.snapshot, removable: result.removable };
     },
     onSuccess: setReport,
@@ -427,9 +531,12 @@ function JournalPage() {
   });
 
   const archiveMutation = useMutation({
-    mutationFn: (snapshot: MonthReport) => journalRequest<{ deleted: number }>("archive-month", {
-      month: snapshot.month, snapshot: snapshot.snapshot, password: archivePassword,
-    }),
+    mutationFn: (snapshot: MonthReport) =>
+      journalRequest<{ deleted: number }>("archive-month", {
+        month: snapshot.month,
+        snapshot: snapshot.snapshot,
+        password: archivePassword,
+      }),
     onSuccess: async ({ deleted }) => {
       setReport(null);
       setReportOpen(false);
@@ -441,7 +548,10 @@ function JournalPage() {
     },
     onError: (error) => toast.error(error.message),
   });
-  const reportBusy = reportPasswordMutation.isPending || pdfMutation.isPending || archiveMutation.isPending;
+  const reportBusy =
+    reportPasswordMutation.isPending ||
+    pdfMutation.isPending ||
+    archiveMutation.isPending;
   function closeReport() {
     reportPasswordMutation.reset();
     setReportAuthorized(false);
@@ -450,13 +560,19 @@ function JournalPage() {
     setArchivePassword("");
   }
 
-  const busy = isPending || isError || saveMutation.isPending || dutyMutation.isPending || reportBusy;
+  const busy =
+    isPending ||
+    isError ||
+    saveMutation.isPending ||
+    dutyMutation.isPending ||
+    reportBusy;
   const rows = [...journal].sort(newestFirst);
   const editorColumns = editor
     ? FORM_COLUMNS[editor.mode].filter(({ key }) => key !== "dutySignature")
     : [];
   const selectedVehicle = availableVehicles.find(
-    (vehicle) => vehicle.regNumber === editor?.entry.regNumber &&
+    (vehicle) =>
+      vehicle.regNumber === editor?.entry.regNumber &&
       vehicle.brand === editor?.entry.brand,
   );
 
@@ -484,33 +600,39 @@ function JournalPage() {
   }
 
   function changeSubdivision(value: string) {
-    setEditor((current) => current && {
-      ...current,
-      entry: {
-        ...current.entry,
-        subdivision: value,
-        brand: "",
-        regNumber: "",
-        departureOdometer: null,
-        departureEngineHours: null,
-      },
-    });
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          entry: {
+            ...current.entry,
+            subdivision: value,
+            brand: "",
+            regNumber: "",
+            departureOdometer: null,
+            departureEngineHours: null,
+          },
+        },
+    );
   }
 
   function chooseVehicle(value: string) {
     const vehicle = availableVehicles.find(({ id }) => String(id) === value);
     if (!vehicle) return;
 
-    setEditor((current) => current && {
-      ...current,
-      entry: {
-        ...current.entry,
-        brand: vehicle.brand,
-        regNumber: vehicle.regNumber,
-        departureOdometer: vehicle.currentMileage,
-        departureEngineHours: currentEngineHours(vehicle),
-      },
-    });
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          entry: {
+            ...current.entry,
+            brand: vehicle.brand,
+            regNumber: vehicle.regNumber,
+            departureOdometer: vehicle.currentMileage,
+            departureEngineHours: currentEngineHours(vehicle),
+          },
+        },
+    );
   }
 
   function openEditor(mode: FormMode, row: JournalRow | null = null) {
@@ -524,15 +646,16 @@ function JournalPage() {
 
   function handleAdd() {
     openEditor("departure");
-    setEditor((current) =>
-      current && {
-        ...current,
-        entry: {
-          ...current.entry,
-          date: dutyDate || localToday(),
-          dutySignature: "",
+    setEditor(
+      (current) =>
+        current && {
+          ...current,
+          entry: {
+            ...current.entry,
+            date: dutyDate || localToday(),
+            dutySignature: "",
+          },
         },
-      },
     );
   }
 
@@ -588,7 +711,9 @@ function JournalPage() {
         setDeleteRow(passwordRequest.row);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Не удалось проверить пароль");
+      toast.error(
+        error instanceof Error ? error.message : "Не удалось проверить пароль",
+      );
     } finally {
       setCheckingPassword(false);
     }
@@ -622,7 +747,10 @@ function JournalPage() {
       return;
     }
 
-    if ((mode === "arrival" || isClosed(row)) && (!entry.arrivalDate || !entry.arrivalTime)) {
+    if (
+      (mode === "arrival" || isClosed(row)) &&
+      (!entry.arrivalDate || !entry.arrivalTime)
+    ) {
       toast.error("Заполните дату и время прибытия");
       return;
     }
@@ -659,7 +787,9 @@ function JournalPage() {
       id: row.id,
       fields: getFields(
         { ...entry, regNumber },
-        isClosed(row) ? [...DEPARTURE_FIELDS, ...ARRIVAL_FIELDS] : DEPARTURE_FIELDS,
+        isClosed(row)
+          ? [...DEPARTURE_FIELDS, ...ARRIVAL_FIELDS]
+          : DEPARTURE_FIELDS,
       ),
       password,
     });
@@ -673,10 +803,18 @@ function JournalPage() {
         </h1>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setReportOpen(true)} disabled={busy}>
+          <Button
+            variant="outline"
+            onClick={() => setReportOpen(true)}
+            disabled={busy}
+          >
             Выгрузить PDF
           </Button>
-          <Button className="h-[38px] rounded-md" onClick={handleAdd} disabled={busy}>
+          <Button
+            className="h-[38px] rounded-md"
+            onClick={handleAdd}
+            disabled={busy}
+          >
             Добавить выезд
           </Button>
           <Button
@@ -743,15 +881,29 @@ function JournalPage() {
                   {label}
                 </th>
               ))}
-              {COLUMN_BLOCKS.map(({ label, columns }) => label ? (
-                <th key={label} colSpan={columns.length} scope="colgroup" className={headerCell}>
-                  {label}
-                </th>
-              ) : columns.map(column => (
-                <th key={column.key} rowSpan={2} scope="col" className={headerCell}>
-                  {column.label}
-                </th>
-              )))}
+              {COLUMN_BLOCKS.map(({ label, columns }) =>
+                label ? (
+                  <th
+                    key={label}
+                    colSpan={columns.length}
+                    scope="colgroup"
+                    className={headerCell}
+                  >
+                    {label}
+                  </th>
+                ) : (
+                  columns.map((column) => (
+                    <th
+                      key={column.key}
+                      rowSpan={2}
+                      scope="col"
+                      className={headerCell}
+                    >
+                      {column.label}
+                    </th>
+                  ))
+                ),
+              )}
               <th rowSpan={2} scope="col" className={headerCell}>
                 {DUTY_OFFICER.label}
               </th>
@@ -767,7 +919,10 @@ function JournalPage() {
 
           <tbody>
             <tr className="bg-[#fcf9e9]">
-              <td colSpan={tableColumns.length + 1} className="border-y border-[#efda83] p-0">
+              <td
+                colSpan={tableColumns.length + 1}
+                className="border-y border-[#efda83] p-0"
+              >
                 <div className="sticky left-0 flex w-full max-w-[100cqw] flex-wrap items-end gap-3 px-3 py-3">
                   <label className="block w-[132px] shrink-0">
                     <span className="mb-0.5 block text-[12px] uppercase text-neutral-500">
@@ -813,7 +968,9 @@ function JournalPage() {
                     className="h-4 w-4 align-middle accent-neutral-900"
                     aria-label={`Выбрать строку: ${row.regNumber}, ${displayDate(row.date)}`}
                     checked={row.id === selectedId}
-                    onChange={(event) => setSelectedId(event.target.checked ? row.id : null)}
+                    onChange={(event) =>
+                      setSelectedId(event.target.checked ? row.id : null)
+                    }
                   />
                 </td>
                 {tableColumns.map(({ key }) => (
@@ -844,12 +1001,23 @@ function JournalPage() {
       <Modal
         open={reportOpen}
         title="Выгрузка журнала за текущий месяц"
-        onClose={() => { if (!reportBusy) closeReport(); }}
+        onClose={() => {
+          if (!reportBusy) closeReport();
+        }}
         footer={
           <>
-            <Button variant="outline" disabled={reportBusy} onClick={closeReport}>Отмена</Button>
+            <Button
+              variant="outline"
+              disabled={reportBusy}
+              onClick={closeReport}
+            >
+              Отмена
+            </Button>
             {!reportAuthorized ? (
-              <Button disabled={reportBusy || !archivePassword} onClick={() => reportPasswordMutation.mutate()}>
+              <Button
+                disabled={reportBusy || !archivePassword}
+                onClick={() => reportPasswordMutation.mutate()}
+              >
                 Проверить пароль
               </Button>
             ) : report ? (
@@ -860,27 +1028,45 @@ function JournalPage() {
                 Подтвердить корректность PDF и удалить записи
               </Button>
             ) : (
-              <Button disabled={reportBusy} onClick={() => pdfMutation.mutate()}>Скачать PDF</Button>
+              <Button
+                disabled={reportBusy}
+                onClick={() => pdfMutation.mutate()}
+              >
+                Скачать PDF
+              </Button>
             )}
           </>
         }
       >
         {!reportAuthorized ? (
           <Field label="Пароль журнала">
-            <Input type="password" autoComplete="current-password" autoFocus
-              disabled={reportBusy} value={archivePassword}
-              onChange={event => {
+            <Input
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              disabled={reportBusy}
+              value={archivePassword}
+              onChange={(event) => {
                 setArchivePassword(event.target.value);
                 reportPasswordMutation.reset();
-              }} />
+              }}
+            />
             {reportPasswordMutation.error && (
-              <p role="alert" className="mt-2 text-sm text-destructive">{reportPasswordMutation.error.message}</p>
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {reportPasswordMutation.error.message}
+              </p>
             )}
           </Field>
         ) : (
           <div className="space-y-2 text-sm">
-            <p>Записи без подписи дежурного и записи о машинах, которые ещё в рейсе, останутся в журнале и будут пропущены при выгрузке.</p>
-            <p>Откройте скачанный PDF и проверьте его. Выгруженные записи будут удалены только после вашего подтверждения.</p>
+            <p>
+              Записи без подписи дежурного и записи о машинах, которые ещё в
+              рейсе, останутся в журнале и будут пропущены при выгрузке.
+            </p>
+            <p>
+              Откройте скачанный PDF и проверьте его. Выгруженные записи будут
+              удалены только после вашего подтверждения.
+            </p>
             {report && <p>Записей к удалению: {report.removable}.</p>}
           </div>
         )}
@@ -889,11 +1075,19 @@ function JournalPage() {
       <Modal
         open={passwordRequest !== null}
         onClose={closeModal}
-        title={passwordRequest?.action === "delete" ? "Пароль для удаления" : "Пароль для изменения"}
+        title={
+          passwordRequest?.action === "delete"
+            ? "Пароль для удаления"
+            : "Пароль для изменения"
+        }
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={closeModal} disabled={checkingPassword}>
+            <Button
+              variant="outline"
+              onClick={closeModal}
+              disabled={checkingPassword}
+            >
               Отмена
             </Button>
             <Button onClick={confirmPassword} disabled={checkingPassword}>
@@ -928,7 +1122,11 @@ function JournalPage() {
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={closeModal} disabled={saveMutation.isPending}>
+            <Button
+              variant="outline"
+              onClick={closeModal}
+              disabled={saveMutation.isPending}
+            >
               Отмена
             </Button>
             <Button onClick={handleSave} disabled={busy}>
@@ -939,7 +1137,9 @@ function JournalPage() {
       >
         {editor && (
           <div>
-            {editor.mode === "arrival" && editor.row && <DepartureSummary row={editor.row} />}
+            {editor.mode === "arrival" && editor.row && (
+              <DepartureSummary row={editor.row} />
+            )}
             <div className="grid grid-cols-1 items-start gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               {editorColumns.map(({ key, label, type }) => {
                 const fieldId = `journal-field-${key}`;
@@ -967,29 +1167,48 @@ function JournalPage() {
                           className={formSelect}
                           value={normalizeSubdivision(String(value ?? ""))}
                           disabled={saving || registryLoading || registryFailed}
-                          onChange={(event) => changeSubdivision(event.target.value)}
+                          onChange={(event) =>
+                            changeSubdivision(event.target.value)
+                          }
                         >
                           <option value="">
-                            {registryFailed ? "Перечень ВВСТ недоступен"
-                              : registryLoading ? "Загрузка подразделений…"
+                            {registryFailed
+                              ? "Перечень ВВСТ недоступен"
+                              : registryLoading
+                                ? "Загрузка подразделений…"
                                 : "Выберите подразделение"}
                           </option>
-                          {subdivisions.map((unit) => <option key={unit}>{unit}</option>)}
+                          {subdivisions.map((unit) => (
+                            <option key={unit}>{unit}</option>
+                          ))}
                         </select>
                       ) : key === "brand" ? (
                         <select
                           id={fieldId}
                           className={formSelect}
                           value={selectedVehicle?.id ?? ""}
-                          disabled={saving || registryLoading || registryFailed || !subdivision || !availableVehicles.length}
-                          onChange={(event) => chooseVehicle(event.target.value)}
+                          disabled={
+                            saving ||
+                            registryLoading ||
+                            registryFailed ||
+                            !subdivision ||
+                            !availableVehicles.length
+                          }
+                          onChange={(event) =>
+                            chooseVehicle(event.target.value)
+                          }
                         >
                           <option value="" disabled>
-                            {value || (registryFailed ? "Перечень ВВСТ недоступен"
-                              : registryLoading ? "Загрузка машин…"
-                                : !subdivision ? "Сначала выберите подразделение"
-                                  : availableVehicles.length ? "Выберите машину из перечня"
-                                    : "Нет машин в этом подразделении")}
+                            {value ||
+                              (registryFailed
+                                ? "Перечень ВВСТ недоступен"
+                                : registryLoading
+                                  ? "Загрузка машин…"
+                                  : !subdivision
+                                    ? "Сначала выберите подразделение"
+                                    : availableVehicles.length
+                                      ? "Выберите машину из перечня"
+                                      : "Нет машин в этом подразделении")}
                           </option>
                           {availableVehicles.map((vehicle) => (
                             <option key={vehicle.id} value={vehicle.id}>
@@ -1003,9 +1222,13 @@ function JournalPage() {
                           className={formSelect}
                           value={value}
                           disabled={saving}
-                          onChange={(event) => changeField(key, event.target.value)}
+                          onChange={(event) =>
+                            changeField(key, event.target.value)
+                          }
                         >
-                          {returnDeadlines.map((time) => <option key={time}>{time}</option>)}
+                          {returnDeadlines.map((time) => (
+                            <option key={time}>{time}</option>
+                          ))}
                         </select>
                       ) : type === "textarea" ? (
                         <textarea
@@ -1014,7 +1237,9 @@ function JournalPage() {
                           className="min-h-[58px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                           value={value}
                           disabled={saving}
-                          onChange={(event) => changeField(key, event.target.value)}
+                          onChange={(event) =>
+                            changeField(key, event.target.value)
+                          }
                         />
                       ) : (
                         <Input
@@ -1023,7 +1248,9 @@ function JournalPage() {
                           readOnly={key === "regNumber"}
                           value={value}
                           disabled={saving}
-                          onChange={(event) => changeField(key, event.target.value)}
+                          onChange={(event) =>
+                            changeField(key, event.target.value)
+                          }
                         />
                       )}
                     </div>
@@ -1042,7 +1269,11 @@ function JournalPage() {
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={closeModal} disabled={saveMutation.isPending}>
+            <Button
+              variant="outline"
+              onClick={closeModal}
+              disabled={saveMutation.isPending}
+            >
               Отмена
             </Button>
             <Button variant="danger" onClick={handleSave} disabled={busy}>
@@ -1054,7 +1285,8 @@ function JournalPage() {
         {deleteRow && (
           <div>
             <p className="text-sm">
-              Удалить запись от {displayDate(deleteRow.date)} для машины {deleteRow.regNumber}?
+              Удалить запись от {displayDate(deleteRow.date)} для машины{" "}
+              {deleteRow.regNumber}?
             </p>
           </div>
         )}

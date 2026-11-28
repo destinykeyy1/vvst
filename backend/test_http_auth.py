@@ -29,9 +29,7 @@ class StoreStub:
 class AccessAuthTests(unittest.TestCase):
     def setUp(self) -> None:
         self.store = StoreStub()
-        self.server = ThreadingHTTPServer(
-            ("127.0.0.1", 0), make_handler(self.store)
-        )
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.store))
         self.thread = threading.Thread(target=self.server.serve_forever)
         self.thread.start()
 
@@ -41,9 +39,7 @@ class AccessAuthTests(unittest.TestCase):
         self.thread.join()
 
     def post(self, action: str, password: str) -> tuple[int, dict[str, object]]:
-        connection = http.client.HTTPConnection(
-            "127.0.0.1", self.server.server_port, timeout=5
-        )
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         try:
             connection.request(
                 "POST",

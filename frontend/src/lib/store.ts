@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
+
 import { apiGetCollection, apiPutCollection } from "./api";
 import { vehicleFromDto, vehicleToDto } from "./backendMap";
-import type { VehicleDto } from "./types";
 import { createSeedState } from "./seed";
+import type { VehicleDto } from "./types";
 import type { AppState, Vehicle } from "./types";
 
 const STORAGE_KEY = "vvst-planning-state-v1";
@@ -79,11 +80,16 @@ export async function syncVehiclesFromBackend(): Promise<boolean> {
 }
 
 /** Persist the whole vehicle collection (backend replaces it atomically). */
-export async function saveVehiclesToBackend(vehicles: Vehicle[]): Promise<boolean> {
+export async function saveVehiclesToBackend(
+  vehicles: Vehicle[],
+): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
     const yearlyNorm = getState().settings.toIntervalKm;
-    await apiPutCollection("vehicles", vehicles.map((v) => vehicleToDto(v, yearlyNorm)));
+    await apiPutCollection(
+      "vehicles",
+      vehicles.map((v) => vehicleToDto(v, yearlyNorm)),
+    );
     return true;
   } catch {
     return false;

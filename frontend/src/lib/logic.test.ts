@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkPassword, computeStats, eventsInMonth, mileageLevel, monthTripStats } from "./logic";
+
+import {
+  checkPassword,
+  computeStats,
+  eventsInMonth,
+  mileageLevel,
+  monthTripStats,
+} from "./logic";
 import { createSeedState } from "./seed";
 
 describe("section password", () => {
@@ -23,8 +30,22 @@ describe("statistics", () => {
   it("counts work orders created this month", () => {
     const s = createSeedState();
     s.orders = [
-      { id: "a", number: "1", date: "2026-11-02", vehicleIds: [], purpose: "", senior: "" },
-      { id: "b", number: "2", date: "2026-10-30", vehicleIds: [], purpose: "", senior: "" },
+      {
+        id: "a",
+        number: "1",
+        date: "2026-11-02",
+        vehicleIds: [],
+        purpose: "",
+        senior: "",
+      },
+      {
+        id: "b",
+        number: "2",
+        date: "2026-10-30",
+        vehicleIds: [],
+        purpose: "",
+        senior: "",
+      },
     ];
     const stats = computeStats(s, new Date(2026, 10, 24));
     expect(stats.orders).toBe(2);
@@ -50,7 +71,13 @@ describe("operation history", () => {
 
 describe("schedules", () => {
   it("includes events that overlap the month", () => {
-    const base = { kind: "oup" as const, name: "", place: "", brands: "", teacher: "" };
+    const base = {
+      kind: "oup" as const,
+      name: "",
+      place: "",
+      brands: "",
+      teacher: "",
+    };
     const events = [
       { ...base, id: "1", start: "2026-08-30", end: "2026-09-02" },
       { ...base, id: "2", start: "2026-10-01", end: "2026-10-03" },

@@ -1,11 +1,10 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { CheckCircle2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CheckCircle2, Circle } from "lucide-react";
-import { Button, Input, PageHeader, Panel } from "@/components/ui-kit";
+
 import { PasswordGate } from "@/components/PasswordGate";
+import { Input, PageHeader, Panel } from "@/components/ui-kit";
 import { useAppState } from "@/lib/store";
-import { CARD_FIELDS, ABSENT } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/card")({
   component: () => (
@@ -22,7 +21,10 @@ function CardListPage() {
   const filteredVehicles = useMemo(() => {
     const q = query.trim().toLowerCase();
     return vehicles.filter(
-      (v) => !q || v.brand.toLowerCase().includes(q) || v.plate.toLowerCase().includes(q),
+      (v) =>
+        !q ||
+        v.brand.toLowerCase().includes(q) ||
+        v.plate.toLowerCase().includes(q),
     );
   }, [vehicles, query]);
 
@@ -59,7 +61,9 @@ function CardListPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex-1">
                     <div className="text-sm">{vehicle.brand}</div>
-                    <div className="text-xs text-muted-foreground">{vehicle.plate}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {vehicle.plate}
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <CheckCircle2 className="h-4 w-4 text-success" />

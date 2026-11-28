@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+
 import type { PassportDataItem, Vehicle, VehicleType } from "./types";
 
 // Electronic passport (formulyar) template — 120 columns, header on sheet row 7,
@@ -204,7 +205,11 @@ async function readSheetRows(file: File): Promise<unknown[][]> {
   if (!first) return [];
   const sheet = book.Sheets[first];
   if (!sheet) return [];
-  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: "", raw: false });
+  return XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: "",
+    raw: false,
+  });
 }
 
 function findHeaderRow(rows: unknown[][]): number {
@@ -218,7 +223,10 @@ function findHeaderRow(rows: unknown[][]): number {
 }
 
 /** Parse the electronic-passport xlsx into Vehicle objects (unmapped columns kept in passportExtra). */
-export async function importPassportExcel(file: File, baseId: number): Promise<Vehicle[]> {
+export async function importPassportExcel(
+  file: File,
+  baseId: number,
+): Promise<Vehicle[]> {
   const rows = await readSheetRows(file);
   const headerRow = findHeaderRow(rows);
   if (headerRow < 0) return [];
@@ -227,7 +235,10 @@ export async function importPassportExcel(file: File, baseId: number): Promise<V
   let dataStart = headerRow + 1;
   const maybeNumbers = rows[dataStart] ?? [];
   const nonEmpty = maybeNumbers.filter((c) => String(c ?? "").trim() !== "");
-  if (nonEmpty.length > 0 && nonEmpty.every((c) => /^\d+$/.test(String(c).trim()))) {
+  if (
+    nonEmpty.length > 0 &&
+    nonEmpty.every((c) => /^\d+$/.test(String(c).trim()))
+  ) {
     dataStart += 1;
   }
 
@@ -241,8 +252,12 @@ export async function importPassportExcel(file: File, baseId: number): Promise<V
 
     const passportExtra: PassportDataItem[] = [];
     for (let i = 0; i < PASSPORT_COLUMN_COUNT; i++) {
-      if (MAPPED_INDEXES.has(i) && !PASSPORT_EXTRA_COLUMNS.has(i) &&
-          !PASSPORT_OVERRIDE_COLUMNS.has(i)) continue;
+      if (
+        MAPPED_INDEXES.has(i) &&
+        !PASSPORT_EXTRA_COLUMNS.has(i) &&
+        !PASSPORT_OVERRIDE_COLUMNS.has(i)
+      )
+        continue;
       const value = cellText(row, i);
       if (value === "") continue;
       passportExtra.push({ value, column: i + 1, header: PASSPORT_HEADERS[i] });
@@ -271,36 +286,60 @@ export async function importPassportExcel(file: File, baseId: number): Promise<V
   return vehicles;
 }
 
-export function applyPassportCellEdit(vehicle: Vehicle, index: number, value: string | number): Vehicle {
+export function applyPassportCellEdit(
+  vehicle: Vehicle,
+  index: number,
+  value: string | number,
+): Vehicle {
   const column = index + 1;
   const header = PASSPORT_HEADERS[index];
   const fields = vehicle.passportExtra ?? [];
-  const existing = fields.find(field => field.column === column);
-  const passportExtra = fields.filter(field => field.column !== column).map(field => {
-    if (index !== COL.motoHours) return field;
-    const key = field.header.toLowerCase().replace(/ё/g, "е").replace(/[^а-яa-z0-9]/g, "");
-    const isCurrent = key === "103" || key === "n103" ||
-      (!/\d|сначала|норм|загод|замесяц|засутки|запериод|остаток/.test(key) && key.includes("моточас") &&
-        (key.includes("текущ") || ("ordinal" in field && Number(field.ordinal) === 103) ||
-          key === "показаниясчетчикамоточасов"));
-    return isCurrent ? { ...field, value } : field;
-  });
+  const existing = fields.find((field) => field.column === column);
+  const passportExtra = fields
+    .filter((field) => field.column !== column)
+    .map((field) => {
+      if (index !== COL.motoHours) return field;
+      const key = field.header
+        .toLowerCase()
+        .replace(/ё/g, "е")
+        .replace(/[^а-яa-z0-9]/g, "");
+      const isCurrent =
+        key === "103" ||
+        key === "n103" ||
+        (!/\d|сначала|норм|загод|замесяц|засутки|запериод|остаток/.test(key) &&
+          key.includes("моточас") &&
+          (key.includes("текущ") ||
+            ("ordinal" in field && Number(field.ordinal) === 103) ||
+            key === "показаниясчетчикамоточасов"));
+      return isCurrent ? { ...field, value } : field;
+    });
   passportExtra.push({ ...existing, value, column, header });
   return {
     ...vehicle,
     passportExtra,
-    ...(index === COL.techState ? { status: statusFromTechState(String(value)) } : {}),
+    ...(index === COL.techState
+      ? { status: statusFromTechState(String(value)) }
+      : {}),
   };
 }
 
 // These cells may have a saved passport value, including an explicitly cleared value.
 const PASSPORT_OVERRIDE_COLUMNS = new Set<number>([
-  COL.techState, COL.mileageAtDec1, COL.yearlyNorm,
+  COL.techState,
+  COL.mileageAtDec1,
+  COL.yearlyNorm,
 ]);
 
 const PASSPORT_EXTRA_COLUMNS = new Set<number>([
-  COL.location, COL.speedometerAtDec1, COL.yearMileage, COL.totalMileage,
-  COL.motoHoursAtDec1, COL.motoHoursDec1, COL.yearMotoHours, COL.totalMotoHours, COL.yearlyMotoNorm,
+  COL.location,
+  COL.speedometerAtDec1,
+  COL.yearMileage,
+  COL.totalMileage,
+  COL.motoHoursAtDec1,
+  COL.motoHoursDec1,
+  COL.yearMotoHours,
+  COL.totalMotoHours,
+  COL.yearlyMotoNorm,
 ]);
 
 function passportLookup(vehicle: Vehicle): Map<number, string> {
@@ -314,7 +353,11 @@ function passportLookup(vehicle: Vehicle): Map<number, string> {
 }
 
 /** Passport column values (0-based array of PASSPORT_COLUMN_COUNT cells) for one vehicle. */
-export function vehicleToPassportRow(vehicle: Vehicle, yearlyNorm: number, index: number): unknown[] {
+export function vehicleToPassportRow(
+  vehicle: Vehicle,
+  yearlyNorm: number,
+  index: number,
+): unknown[] {
   const extra = passportLookup(vehicle);
   const row: unknown[] = new Array(PASSPORT_COLUMN_COUNT).fill("");
   const put = (col: number, value: string | number) => {
@@ -339,8 +382,12 @@ export function vehicleToPassportRow(vehicle: Vehicle, yearlyNorm: number, index
 
   for (let i = 0; i < PASSPORT_COLUMN_COUNT; i++) {
     if (i === 0) continue;
-    if (MAPPED_INDEXES.has(i) && !PASSPORT_OVERRIDE_COLUMNS.has(i) &&
-        !PASSPORT_EXTRA_COLUMNS.has(i)) continue;
+    if (
+      MAPPED_INDEXES.has(i) &&
+      !PASSPORT_OVERRIDE_COLUMNS.has(i) &&
+      !PASSPORT_EXTRA_COLUMNS.has(i)
+    )
+      continue;
     const value = extra.get(i + 1);
     if (value !== undefined) row[i] = value;
   }
@@ -348,7 +395,10 @@ export function vehicleToPassportRow(vehicle: Vehicle, yearlyNorm: number, index
 }
 
 /** Build the aoa rows for the electronic-passport template (headers + optional data rows). */
-export function buildPassportSheetRows(vehicles: Vehicle[], yearlyNorm: number): unknown[][] {
+export function buildPassportSheetRows(
+  vehicles: Vehicle[],
+  yearlyNorm: number,
+): unknown[][] {
   const today = new Date();
   const dateStr = today.toLocaleDateString("ru-RU");
   const rows: unknown[][] = [
@@ -369,8 +419,14 @@ export function buildPassportSheetRows(vehicles: Vehicle[], yearlyNorm: number):
   return rows;
 }
 
-export async function exportPassportExcel(filename: string, vehicles: Vehicle[], yearlyNorm: number) {
-  const sheet = XLSX.utils.aoa_to_sheet(buildPassportSheetRows(vehicles, yearlyNorm));
+export async function exportPassportExcel(
+  filename: string,
+  vehicles: Vehicle[],
+  yearlyNorm: number,
+) {
+  const sheet = XLSX.utils.aoa_to_sheet(
+    buildPassportSheetRows(vehicles, yearlyNorm),
+  );
   sheet["!cols"] = PASSPORT_HEADERS.map(() => ({ wch: 18 }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, "Электронный паспорт");

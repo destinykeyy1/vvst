@@ -1,5 +1,12 @@
 import { currentEngineHours, isCurrentHoursField } from "./engineHours";
-import { ABSENT, type PassportDataItem, type Vehicle, type VehicleDto, type VehicleStatus, type VehicleType } from "./types";
+import {
+  ABSENT,
+  type PassportDataItem,
+  type Vehicle,
+  type VehicleDto,
+  type VehicleStatus,
+  type VehicleType,
+} from "./types";
 
 // Maps the frontend Vehicle model onto the backend VehicleDTO.
 //
@@ -31,7 +38,10 @@ export function vehicleToDto(vehicle: Vehicle, yearlyNorm: number): VehicleDto {
   };
 
   const foreign = vehicle.passportExtra ?? [];
-  const maxColumn = foreign.reduce((max, item) => Math.max(max, item.column), 0);
+  const maxColumn = foreign.reduce(
+    (max, item) => Math.max(max, item.column),
+    0,
+  );
   const passportData: PassportDataItem[] = [];
   let column = maxColumn + 1;
   for (const [key, value] of Object.entries(meta)) {
@@ -39,7 +49,9 @@ export function vehicleToDto(vehicle: Vehicle, yearlyNorm: number): VehicleDto {
   }
   // Preserve original passportExtra columns
   for (const item of foreign) {
-    passportData.push(isCurrentHoursField(item) ? { ...item, value: vehicle.motoHours } : item);
+    passportData.push(
+      isCurrentHoursField(item) ? { ...item, value: vehicle.motoHours } : item,
+    );
   }
 
   const raw = vehicle.rawDto;
@@ -53,10 +65,15 @@ export function vehicleToDto(vehicle: Vehicle, yearlyNorm: number): VehicleDto {
     mileageAtDec1: vehicle.mileage,
     currentMileage: vehicle.mileage,
     yearlyNorm: raw?.yearlyNorm ?? yearlyNorm,
-    maintenanceInfo: { text: vehicle.statusReason, status: maintenanceStatus(vehicle.status) },
+    maintenanceInfo: {
+      text: vehicle.statusReason,
+      status: maintenanceStatus(vehicle.status),
+    },
     batteryStatus: raw?.batteryStatus ?? "ok",
     tireStatus: raw?.tireStatus ?? "ok",
-    hasCertificate: raw?.hasCertificate ?? Boolean(vehicle.details["Паспорт (формуляр) машины"]),
+    hasCertificate:
+      raw?.hasCertificate ??
+      Boolean(vehicle.details["Паспорт (формуляр) машины"]),
     hasHistory: raw?.hasHistory ?? true,
     passportData,
   };
@@ -88,8 +105,12 @@ export function vehicleFromDto(dto: VehicleDto): Vehicle {
     plate: dto.regNumber,
     group: dto.usageType,
     assignedTo: dto.driver,
-    type: VEHICLE_TYPES.includes(type as VehicleType) ? (type as VehicleType) : "auto",
-    status: VEHICLE_STATUSES.includes(status as VehicleStatus) ? (status as VehicleStatus) : "ready",
+    type: VEHICLE_TYPES.includes(type as VehicleType)
+      ? (type as VehicleType)
+      : "auto",
+    status: VEHICLE_STATUSES.includes(status as VehicleStatus)
+      ? (status as VehicleStatus)
+      : "ready",
     statusReason: String(meta.get("statusReason") ?? ""),
     mileage: dto.currentMileage,
     motoHours: currentEngineHours(dto) ?? 0,
