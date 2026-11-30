@@ -815,12 +815,23 @@ export function WriteOffPage({ kind, title, itemLabel }: WriteOffPageProps) {
             {sortedData.map((item) => (
               <tr
                 key={item.id}
+                onClick={() =>
+                  setSelected((s) => {
+                    const next = new Set(s);
+                    if (next.has(item.id)) next.delete(item.id);
+                    else next.add(item.id);
+                    return next;
+                  })
+                }
                 className={cn(
-                  "border-b border-border",
+                  "cursor-pointer border-b border-border",
                   selected.has(item.id) && "bg-accent",
                 )}
               >
-                <td className="px-3 py-3 text-center">
+                <td
+                  className="px-3 py-3 text-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <input
                     type="checkbox"
                     aria-label={`Выбрать ${item.vehicle}`}

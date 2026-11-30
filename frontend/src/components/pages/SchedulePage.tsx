@@ -837,12 +837,23 @@ export function SchedulePage({
               monthItems.map((item) => (
                 <tr
                   key={item.id}
+                  onClick={() => {
+                    setSelectedIds((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(item.id)) next.delete(item.id);
+                      else next.add(item.id);
+                      return next;
+                    });
+                  }}
                   className={cn(
-                    "border-b border-border",
+                    "cursor-pointer border-b border-border",
                     selectedIds.has(item.id) && "bg-accent",
                   )}
                 >
-                  <td className="px-3 py-3 text-center">
+                  <td
+                    className="px-3 py-3 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <input
                       type="checkbox"
                       aria-label={`Выбрать ${item.title}`}
@@ -862,7 +873,10 @@ export function SchedulePage({
                   <td className="px-3 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <span>{item.title}</span>
-                      <div className="flex gap-1">
+                      <div
+                        className="flex gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
                           className="no-print text-muted-foreground hover:text-foreground"
                           onClick={() => handleEdit(item)}

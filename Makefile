@@ -1,7 +1,6 @@
-SHELL := bash
 .DEFAULT_GOAL := help
 
-BUN ?= $(shell for c in "$$HOME/.bun/bin/bun.exe" "$$(cygpath -u "$$USERPROFILE" 2>/dev/null)/.bun/bin/bun.exe"; do [ -x "$$c" ] && printf '%s' "$$c" && break; done)
+BUN ?= $(firstword $(wildcard $(USERPROFILE)\\.bun\\bin\\bun.exe $(USERPROFILE)/.bun/bin/bun.exe $(HOME)/.bun/bin/bun.exe))
 RUFF ?= .venv/Scripts/ruff.exe
 
 PORTABLE_OUTPUT ?= portable\MilitaryPlanner

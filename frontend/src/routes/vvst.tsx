@@ -650,14 +650,25 @@ function VvstPage() {
             {rows.map(({ v, cells, flagged }) => (
               <tr
                 key={v.id}
+                onClick={() =>
+                  setSelected((s) => {
+                    const next = new Set(s);
+                    if (next.has(v.id)) next.delete(v.id);
+                    else next.add(v.id);
+                    return next;
+                  })
+                }
                 className={cn(
-                  "border-b border-neutral-100",
+                  "cursor-pointer border-b border-neutral-100",
                   selected.has(v.id)
                     ? "bg-accent"
                     : "bg-card even:bg-neutral-50",
                 )}
               >
-                <td className="sticky left-0 z-[1] bg-inherit px-3 py-2 text-center align-middle">
+                <td
+                  className="sticky left-0 z-[1] bg-inherit px-3 py-2 text-center align-middle"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <input
                     className="mx-auto block size-4"
                     type="checkbox"
@@ -711,7 +722,10 @@ function VvstPage() {
                       )}
                     >
                       {isEditing ? (
-                        <div className="space-y-1">
+                        <div
+                          className="space-y-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <Input
                             autoFocus
                             value={editing.draft}
@@ -746,28 +760,25 @@ function VvstPage() {
                             </button>
                           </div>
                         </div>
+                      ) : editKey !== undefined ? (
+                        <button
+                          type="button"
+                          className="block w-full whitespace-pre-wrap break-words text-left hover:text-foreground"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing({
+                              id: v.id,
+                              key: editKey,
+                              draft: String(raw ?? ""),
+                            });
+                          }}
+                        >
+                          {display}
+                        </button>
                       ) : (
-                        <div className="flex items-start justify-between gap-1">
-                          <span className="flex-1 whitespace-pre-wrap break-words">
-                            {display}
-                          </span>
-                          {editKey !== undefined && (
-                            <button
-                              type="button"
-                              aria-label={`Изменить: ${PASSPORT_HEADERS[col]}`}
-                              className="no-print shrink-0 text-[10px] text-subtle hover:text-foreground"
-                              onClick={() =>
-                                setEditing({
-                                  id: v.id,
-                                  key: editKey,
-                                  draft: String(raw ?? ""),
-                                })
-                              }
-                            >
-                              Изм.
-                            </button>
-                          )}
-                        </div>
+                        <span className="whitespace-pre-wrap break-words">
+                          {display}
+                        </span>
                       )}
                     </td>
                   );

@@ -18,6 +18,7 @@ import {
 import { apiGetCollection } from "@/lib/api";
 import { formatRuDate } from "@/lib/logic";
 import type { VehicleDto } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/unavailable")({
   component: () => (
@@ -296,8 +297,25 @@ function UnavailablePage() {
                   ) + 1;
                 const manual = entry.orderId == null;
                 return (
-                  <tr key={entry.id} className="border-t bg-muted/30">
-                    <td className="p-3">
+                  <tr
+                    key={entry.id}
+                    onClick={() => {
+                      if (!manual) return;
+                      setSelection(
+                        selection.includes(entry.id)
+                          ? selection.filter((id) => id !== entry.id)
+                          : [...selection, entry.id],
+                      );
+                    }}
+                    className={cn(
+                      "border-t",
+                      selection.includes(entry.id)
+                        ? "bg-accent"
+                        : "bg-muted/30",
+                      manual && "cursor-pointer",
+                    )}
+                  >
+                    <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label="Выбрать запись"
@@ -346,7 +364,10 @@ function UnavailablePage() {
                         {statuses[status]}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap p-3 text-right text-xs">
+                    <td
+                      className="whitespace-nowrap p-3 text-right text-xs"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {manual && (
                         <>
                           <button

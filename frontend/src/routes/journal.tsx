@@ -960,9 +960,17 @@ function JournalPage() {
             {rows.map((row) => (
               <tr
                 key={row.id}
-                className={`h-[57px] ${row.id === selectedId ? "bg-neutral-100" : "bg-white"}`}
+                onClick={() =>
+                  setSelectedId((current) =>
+                    current === row.id ? null : row.id,
+                  )
+                }
+                className={`h-[57px] cursor-pointer ${row.id === selectedId ? "bg-neutral-100" : "bg-white"}`}
               >
-                <td className="border border-[#d1d1d1] text-center align-middle">
+                <td
+                  className="border border-[#d1d1d1] text-center align-middle"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <input
                     type="checkbox"
                     className="h-4 w-4 align-middle accent-neutral-900"
