@@ -31,10 +31,10 @@ import {
 import type { Vehicle, VehicleType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const columnWidths = [76, 160, 160, 96, 208, 240, 240, 240];
-const selectionWidth = 48;
+const columnWidths = [52, 104, 124, 60, 94, 124, 128, 152];
+const selectionWidth = 32;
 const pinnedColumns = 7;
-const columnWidth = (index: number) => columnWidths[index] ?? 160;
+const columnWidth = (index: number) => columnWidths[index] ?? 132;
 
 export const Route = createFileRoute("/vvst")({
   head: () => ({
@@ -281,6 +281,16 @@ function VvstPage() {
   );
   const [visible, setVisible] = useState(() => new Set(ALL_COLUMNS));
   const [columnDraft, setColumnDraft] = useState<Set<number> | null>(null);
+  const [columnQuery, setColumnQuery] = useState("");
+  const columnTerm = columnQuery.trim().toLocaleLowerCase("ru");
+  const columnNumber = /^№?\s*(\d+)\.?$/.exec(columnTerm);
+  const matchingColumns = ALL_COLUMNS.filter((column) =>
+    columnNumber
+      ? String(column + 1).startsWith(columnNumber[1] ?? "")
+      : (PASSPORT_HEADERS[column] ?? "")
+          .toLocaleLowerCase("ru")
+          .includes(columnTerm),
+  );
   const [importing, setImporting] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
@@ -535,7 +545,10 @@ function VvstPage() {
         </Button>
         <Button
           variant="outline"
-          onClick={() => setColumnDraft(new Set(visible))}
+          onClick={() => {
+            setColumnQuery("");
+            setColumnDraft(new Set(visible));
+          }}
         >
           Столбцы
         </Button>
@@ -589,7 +602,7 @@ function VvstPage() {
           </colgroup>
           <thead className="sticky top-0 z-10 bg-muted">
             <tr className="border-b border-border">
-              <th className="sticky left-0 z-10 bg-muted px-3 py-2 text-center align-middle">
+              <th className="sticky left-0 z-10 bg-muted px-1 py-1.5 text-center align-middle">
                 <input
                   className="mx-auto block size-4"
                   type="checkbox"
@@ -617,9 +630,9 @@ function VvstPage() {
                   scope="col"
                   style={{ left: pinnedOffsets.get(i) }}
                   className={cn(
-                    "px-2 py-3 align-middle text-xs font-normal tracking-wide text-neutral-500",
+                    "wrap-anywhere px-1.5 py-1.5 align-middle text-xs leading-tight font-normal text-neutral-500",
                     i < pinnedColumns
-                      ? "sticky z-10 bg-muted text-left"
+                      ? "z-10 bg-muted text-left lg:sticky"
                       : "text-center",
                   )}
                 >
@@ -637,7 +650,7 @@ function VvstPage() {
                       }))
                     }
                   >
-                    {PASSPORT_HEADERS[i]}{" "}
+                    <span className="min-w-0">{PASSPORT_HEADERS[i]}</span>
                     <span aria-hidden="true">
                       {sort?.col === i ? (sort.ascending ? "↑" : "↓") : "↕"}
                     </span>
@@ -666,7 +679,7 @@ function VvstPage() {
                 )}
               >
                 <td
-                  className="sticky left-0 z-[1] bg-inherit px-3 py-2 text-center align-middle"
+                  className="sticky left-0 z-[2] bg-inherit px-1 py-1.5 text-center align-middle"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <input
@@ -712,8 +725,8 @@ function VvstPage() {
                       key={col}
                       style={{ left: pinnedOffsets.get(col) }}
                       className={cn(
-                        "px-2 py-2 align-middle text-sm",
-                        col < pinnedColumns ? "sticky z-[1]" : "text-center",
+                        "px-1.5 py-1.5 align-middle text-xs leading-snug",
+                        col < pinnedColumns ? "z-[1] lg:sticky" : "text-center",
                         highlighted
                           ? "border border-red-300 bg-red-100 text-red-900"
                           : edited
@@ -743,7 +756,7 @@ function VvstPage() {
                               if (e.key === "Escape") setEditing(null);
                             }}
                           />
-                          <div className="flex gap-2 text-xs">
+                          <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs">
                             <button
                               type="button"
                               className="text-green-800"
@@ -905,6 +918,13 @@ function VvstPage() {
           </>
         }
       >
+        <Input
+          className="mb-3"
+          aria-label="Поиск столбца по названию или номеру"
+          placeholder="Название или номер столбца"
+          value={columnQuery}
+          onChange={(e) => setColumnQuery(e.target.value)}
+        />
         <div className="mb-3 flex gap-3 text-xs">
           <button
             type="button"
@@ -921,8 +941,13 @@ function VvstPage() {
             Снять все
           </button>
         </div>
-        <div className="max-h-[65vh] overflow-auto">
-          {ALL_COLUMNS.map((column) => (
+        <div className="max-h-[50vh] overflow-auto">
+          {matchingColumns.length === 0 && (
+            <p role="status" className="p-2 text-sm text-muted-foreground">
+              Столбцы не найдены.
+            </p>
+          )}
+          {matchingColumns.map((column) => (
             <label
               key={column}
               className="flex items-center gap-3 px-2 py-2 text-sm"

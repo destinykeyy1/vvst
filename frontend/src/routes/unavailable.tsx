@@ -16,6 +16,7 @@ import {
   StatCard,
 } from "@/components/ui-kit";
 import { apiGetCollection } from "@/lib/api";
+import { vehicleFromDto } from "@/lib/backendMap";
 import { formatRuDate } from "@/lib/logic";
 import type { VehicleDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ const reasons = [
   "Командировка",
   "Учения",
   "Другое",
-];
+] as const;
 const periodOptions = [
   ["all", "Все"],
   ["active", "Активные"],
@@ -61,33 +62,113 @@ type EntryFields = {
   notes?: string | null;
 };
 type Entry = EntryFields & { id: number; orderId?: number | null };
+type PublishedOrder = {
+  id: number;
+  date: string;
+  orderNumber: number | string;
+  lines: {
+    id: number;
+    section: string;
+    brand: string;
+    regNumber: string;
+    usageGroup: string;
+  }[];
+};
+type Row = Omit<EntryFields, "vehicleId" | "startDate" | "endDate"> & {
+  key: string;
+  vehicleKey: string;
+  vehicle: Pick<VehicleDto, "brand" | "regNumber" | "usageType">;
+  source: Exclude<(typeof sourceOptions)[number][0], "all"> | "inventory";
+  startDate?: string;
+  endDate?: string;
+  entry?: Entry | undefined;
+};
 type Action =
   | { action: "create"; entry: EntryFields }
   | { action: "update"; id: number; entry: EntryFields }
   | { action: "delete"; ids: number[] };
 
 function localToday() {
-  const date = new Date();
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Omsk" });
 }
-function matchesVehicle(vehicle: VehicleDto | undefined, query: string) {
+function plateKey(plate: string) {
+  return plate.replace(/\s+/g, "").toUpperCase();
+}
+function matchesVehicle(vehicle: Row["vehicle"], query: string) {
+  const term = query.trim().toLocaleLowerCase("ru");
   return (
-    !query ||
-    Boolean(
-      vehicle &&
-      `${vehicle.brand} ${vehicle.regNumber}`
-        .toLocaleLowerCase("ru")
-        .includes(query.trim().toLocaleLowerCase("ru")),
-    )
+    `${vehicle.brand} ${vehicle.regNumber}`
+      .toLocaleLowerCase("ru")
+      .includes(term) || plateKey(vehicle.regNumber).includes(plateKey(term))
   );
 }
-function entryStatus(entry: Entry, today: string) {
-  if (entry.endDate < today) return "past";
-  return entry.startDate > today ? "upcoming" : "active";
+function entryStatus(row: Row, today: string) {
+  if (row.endDate && row.endDate < today) return "past";
+  return row.startDate && row.startDate > today ? "upcoming" : "active";
+}
+function followingDay(date: string) {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + 1);
+  return result.toISOString().slice(0, 10);
+}
+
+function unavailableRows(
+  entries: Entry[],
+  orders: PublishedOrder[],
+  vehicles: VehicleDto[],
+): Row[] {
+  const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+  const byPlate = new Map(
+    vehicles.map((vehicle) => [plateKey(vehicle.regNumber), vehicle]),
+  );
+  const publishedIds = new Set(orders.map((order) => order.id));
+  const rows: Row[] = entries
+    .filter(
+      (entry) => entry.orderId == null || !publishedIds.has(entry.orderId),
+    )
+    .map((entry) => ({
+      ...entry,
+      key: `entry:${entry.id}`,
+      vehicleKey: `vehicle:${entry.vehicleId}`,
+      vehicle: byId.get(entry.vehicleId) ?? {
+        brand: `Машина № ${entry.vehicleId}`,
+        regNumber: "",
+        usageType: "",
+      },
+      source: entry.orderId == null ? "manual" : "orders",
+      entry: entry.orderId == null ? entry : undefined,
+    }));
+  for (const order of orders) {
+    for (const line of order.lines) {
+      const plate = plateKey(line.regNumber);
+      if (!plate || /^[-–—]+$/.test(plate)) continue;
+      const vehicle = byPlate.get(plate);
+      rows.push({
+        key: `order:${order.id}:${line.id}`,
+        vehicleKey: vehicle ? `vehicle:${vehicle.id}` : `plate:${plate}`,
+        vehicle: vehicle ?? { ...line, usageType: line.usageGroup },
+        source: "orders",
+        reason: `Наряд № ${order.orderNumber}`,
+        startDate: order.date,
+        endDate:
+          line.section === "duty" ? followingDay(order.date) : order.date,
+      });
+    }
+  }
+  for (const dto of vehicles) {
+    const { status, statusReason } = vehicleFromDto(dto);
+    if (status === "ready") continue;
+    rows.push({
+      key: `inventory:${dto.id}`,
+      vehicleKey: `vehicle:${dto.id}`,
+      vehicle: dto,
+      source: "inventory",
+      reason: status === "repair" ? "Ремонт" : "Другое",
+      customReason: statusReason,
+      notes: status === "repair" ? statusReason : null,
+    });
+  }
+  return rows;
 }
 async function saveEntry(body: Action) {
   const response = await fetch("/api/unavailable/actions", {
@@ -146,8 +227,11 @@ function UnavailablePage() {
     queryKey: ["vehicles"],
     queryFn: () => apiGetCollection<VehicleDto>("vehicles"),
   });
+  const orders = useQuery({
+    queryKey: ["orders"],
+    queryFn: () => apiGetCollection<PublishedOrder>("orders"),
+  });
   const vehicles = fleet.data ?? [];
-  const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
   const [query, setQuery] = useState("");
   const [period, setPeriod] =
     useState<(typeof periodOptions)[number][0]>("all");
@@ -175,21 +259,21 @@ function UnavailablePage() {
       toast.error(error instanceof Error ? error.message : "Ошибка сохранения"),
   });
   const today = localToday();
-  const active = entries.filter(
-    (entry) => entryStatus(entry, today) === "active",
-  );
-  const results = entries
+  const rows = unavailableRows(entries, orders.data ?? [], vehicles);
+  const active = rows.filter((row) => entryStatus(row, today) === "active");
+  const uniqueVehicles = (items: Row[]) =>
+    new Set(items.map((row) => row.vehicleKey)).size;
+  const loading = isPending || fleet.isPending || orders.isPending;
+  const failed = isError || fleet.isError || orders.isError;
+  const results = rows
     .filter(
-      (entry) =>
-        matchesVehicle(byId.get(entry.vehicleId), query) &&
-        (period === "all" || period === entryStatus(entry, today)) &&
-        (source === "all" ||
-          (entry.orderId == null ? "manual" : "orders") === source),
+      (row) =>
+        matchesVehicle(row.vehicle, query) &&
+        (period === "all" || period === entryStatus(row, today)) &&
+        (source === "all" || row.source === source),
     )
-    .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.id - a.id);
-  const manualIds = results
-    .filter((entry) => entry.orderId == null)
-    .map((entry) => entry.id);
+    .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
+  const manualIds = results.flatMap((row) => (row.entry ? [row.entry.id] : []));
   const visibleSelection = manualIds.filter((id) => selection.includes(id));
   const allSelected =
     manualIds.length > 0 && visibleSelection.length === manualIds.length;
@@ -212,21 +296,43 @@ function UnavailablePage() {
         }
       />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="ВСЕГО ЗАПИСЕЙ" value={entries.length} />
-        <StatCard label="АКТИВНЫ СЕГОДНЯ" value={active.length} />
+        <StatCard
+          label={period === "active" ? "НЕДОСТУПНЫ СЕГОДНЯ" : "ВСЕГО МАШИН"}
+          value={uniqueVehicles(results)}
+        />
         <StatCard
           label="В РЕМОНТЕ"
           value={
             <span className="text-destructive">
-              {active.filter((e) => e.reason === "Ремонт").length}
+              {uniqueVehicles(results.filter((row) => row.reason === "Ремонт"))}
             </span>
           }
         />
         <StatCard
           label="В НАРЯДАХ"
-          value={active.filter((e) => e.orderId != null).length}
+          value={uniqueVehicles(
+            results.filter((row) => row.source === "orders"),
+          )}
+        />
+        <StatCard
+          label="ПО ДРУГИМ ПРИЧИНАМ"
+          value={uniqueVehicles(
+            results.filter(
+              (row) => row.source !== "orders" && row.reason !== "Ремонт",
+            ),
+          )}
         />
       </div>
+      {loading && !failed && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          Загружаем данные для сводки…
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          Не удалось загрузить все данные. Сводка и список могут быть неполными.
+        </p>
+      )}
       <Panel className="mb-4 flex flex-wrap items-center gap-2 p-3">
         <Input
           className="min-w-48 flex-1"
@@ -287,74 +393,80 @@ function UnavailablePage() {
               </tr>
             </thead>
             <tbody>
-              {results.map((entry) => {
-                const vehicle = byId.get(entry.vehicleId);
-                const status = entryStatus(entry, today);
+              {results.map((row) => {
+                const { entry, vehicle, startDate, endDate } = row;
+                const status = entryStatus(row, today);
                 const days =
-                  Math.round(
-                    (Date.parse(entry.endDate) - Date.parse(entry.startDate)) /
-                      86400000,
-                  ) + 1;
-                const manual = entry.orderId == null;
+                  startDate && endDate
+                    ? (Date.parse(endDate) - Date.parse(startDate)) / 86400000 +
+                      1
+                    : "—";
+                const selected = !!entry && selection.includes(entry.id);
                 return (
                   <tr
-                    key={entry.id}
+                    key={row.key}
                     onClick={() => {
-                      if (!manual) return;
+                      if (!entry) return;
                       setSelection(
-                        selection.includes(entry.id)
+                        selected
                           ? selection.filter((id) => id !== entry.id)
                           : [...selection, entry.id],
                       );
                     }}
                     className={cn(
                       "border-t",
-                      selection.includes(entry.id)
-                        ? "bg-accent"
-                        : "bg-muted/30",
-                      manual && "cursor-pointer",
+                      selected ? "bg-accent" : "bg-muted/30",
+                      entry && "cursor-pointer",
                     )}
                   >
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label="Выбрать запись"
-                        disabled={!manual}
-                        checked={selection.includes(entry.id)}
-                        onChange={(e) =>
+                        disabled={!entry}
+                        checked={selected}
+                        onChange={(e) => {
+                          if (!entry) return;
                           setSelection(
                             e.target.checked
                               ? [...selection, entry.id]
                               : selection.filter((id) => id !== entry.id),
-                          )
-                        }
+                          );
+                        }}
                       />
                     </td>
                     <td className="p-3">
-                      {vehicle?.brand ?? `Машина № ${entry.vehicleId}`}
-                      {vehicle && (
+                      {vehicle.brand}
+                      {(vehicle.regNumber || vehicle.usageType) && (
                         <div className="text-xs text-muted-foreground">
-                          {vehicle.regNumber} · {vehicle.usageType}
+                          {[vehicle.regNumber, vehicle.usageType]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       )}
                     </td>
                     <td className="p-3 text-muted-foreground">
-                      {manual ? "Вручную" : "Из наряда"}
+                      {row.source === "inventory"
+                        ? "Из перечня ВВСТ"
+                        : sourceOptions.find(
+                            ([key]) => key === row.source,
+                          )?.[1]}
                     </td>
                     <td className="p-3">
-                      {entry.reason === "Другое"
-                        ? entry.customReason || entry.reason
-                        : entry.reason}
-                      {entry.notes && (
+                      {row.reason === "Другое"
+                        ? row.customReason || row.reason
+                        : row.reason}
+                      {row.notes && (
                         <div className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                          {entry.notes}
+                          {row.notes}
                         </div>
                       )}
                     </td>
                     <td className="whitespace-nowrap p-3">
-                      {formatRuDate(entry.startDate)}
-                      {entry.startDate !== entry.endDate &&
-                        ` — ${formatRuDate(entry.endDate)}`}
+                      {startDate ? formatRuDate(startDate) : "—"}
+                      {endDate &&
+                        startDate !== endDate &&
+                        ` — ${formatRuDate(endDate)}`}
                     </td>
                     <td className="p-3">{days}</td>
                     <td className="p-3">
@@ -368,7 +480,7 @@ function UnavailablePage() {
                       className="whitespace-nowrap p-3 text-right text-xs"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {manual && (
+                      {entry && (
                         <>
                           <button
                             type="button"
@@ -397,13 +509,13 @@ function UnavailablePage() {
             className="py-12 text-center text-sm text-muted-foreground"
             role="status"
           >
-            {isPending
+            {loading
               ? "Загрузка записей…"
-              : isError
-                ? "Не удалось загрузить записи."
-                : entries.length
-                  ? "По этим фильтрам записей нет"
-                  : "Записей о недоступности нет"}
+              : failed
+                ? "Не удалось загрузить список полностью."
+                : period === "active" && !active.length
+                  ? "Сегодня недоступных машин нет."
+                  : "По этим фильтрам машин нет."}
           </p>
         )}
       </Panel>
@@ -468,7 +580,7 @@ function EntryEditor({
   close,
   save,
 }: {
-  entry?: Entry;
+  entry?: Entry | undefined;
   vehicles: VehicleDto[];
   today: string;
   loading: boolean;
@@ -515,7 +627,7 @@ function EntryEditor({
                 notes: fields.notes?.trim() || null,
                 customReason:
                   fields.reason === "Другое"
-                    ? fields.customReason?.trim()
+                    ? fields.customReason?.trim() || null
                     : null,
               })
             }
