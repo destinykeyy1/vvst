@@ -90,7 +90,7 @@ export function AdminAccess() {
       <button
         type="button"
         disabled={busy}
-        className="hover:text-sidebar-foreground"
+        className="block w-full text-left hover:text-sidebar-foreground"
         onClick={() => {
           clearPasswords();
           setAuthenticated(false);
