@@ -34,6 +34,10 @@ import { cn } from "@/lib/utils";
 const columnWidths = [52, 104, 124, 60, 94, 124, 128, 152];
 const selectionWidth = 32;
 const pinnedColumns = 7;
+const PINNED_COLUMN_IDS = Array.from(
+  { length: pinnedColumns },
+  (_, index) => index,
+);
 const columnWidth = (index: number) => columnWidths[index] ?? 132;
 
 export const Route = createFileRoute("/vvst")({
@@ -295,7 +299,6 @@ function VvstPage() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [toOpen, setToOpen] = useState(false);
-  const [groupOpen, setGroupOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -547,7 +550,7 @@ function VvstPage() {
           variant="outline"
           onClick={() => {
             setColumnQuery("");
-            setColumnDraft(new Set(visible));
+            setColumnDraft(new Set([...visible, ...PINNED_COLUMN_IDS]));
           }}
         >
           Столбцы
@@ -848,13 +851,6 @@ function VvstPage() {
         <Button
           variant="outline"
           disabled={selected.size === 0}
-          onClick={() => setGroupOpen(true)}
-        >
-          Групповое редактирование
-        </Button>
-        <Button
-          variant="outline"
-          disabled={selected.size === 0}
           onClick={() => {
             selected.forEach((id) =>
               pushEdit({ id, key: "group", value: "ПС" }),
@@ -907,7 +903,7 @@ function VvstPage() {
             <Button
               onClick={() => {
                 if (columnDraft) {
-                  setVisible(columnDraft);
+                  setVisible(new Set([...columnDraft, ...PINNED_COLUMN_IDS]));
                   setWoFilter(null);
                 }
                 setColumnDraft(null);
@@ -936,7 +932,7 @@ function VvstPage() {
           <button
             type="button"
             className="underline"
-            onClick={() => setColumnDraft(new Set())}
+            onClick={() => setColumnDraft(new Set(PINNED_COLUMN_IDS))}
           >
             Снять все
           </button>
@@ -955,7 +951,10 @@ function VvstPage() {
               <input
                 type="checkbox"
                 className="size-4 shrink-0"
-                checked={columnDraft?.has(column) ?? false}
+                disabled={column < pinnedColumns}
+                checked={
+                  column < pinnedColumns || (columnDraft?.has(column) ?? false)
+                }
                 onChange={() =>
                   setColumnDraft((previous) => {
                     if (!previous) return previous;
@@ -1069,15 +1068,6 @@ function VvstPage() {
       </Modal>
 
       <ToModal open={toOpen} onClose={() => setToOpen(false)} />
-      <GroupEditModal
-        open={groupOpen}
-        count={selected.size}
-        onClose={() => setGroupOpen(false)}
-        onApply={(key, value) => {
-          selected.forEach((id) => pushEdit({ id, key, value }));
-          setGroupOpen(false);
-        }}
-      />
     </div>
   );
 }
@@ -1129,65 +1119,6 @@ function ToModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         }{" "}
         машин.
       </p>
-    </Modal>
-  );
-}
-
-function GroupEditModal({
-  open,
-  count,
-  onClose,
-  onApply,
-}: {
-  open: boolean;
-  count: number;
-  onClose: () => void;
-  onApply: (key: EditableKey, value: string | number) => void;
-}) {
-  const [key, setKey] = useState<EditableKey>("group");
-  const [value, setValue] = useState("");
-  const col = COLUMNS.find((c) => c.key === key);
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Групповое редактирование"
-      subtitle={`Выбрано машин: ${count}`}
-      size="sm"
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button
-            onClick={() => onApply(key, col?.numeric ? Number(value) : value)}
-          >
-            Применить
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <Field label="Поле">
-          <Select
-            value={key}
-            onChange={(e) => setKey(e.target.value as EditableKey)}
-          >
-            {COLUMNS.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Новое значение">
-          <Input
-            type={col?.numeric ? "number" : "text"}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </Field>
-      </div>
     </Modal>
   );
 }

@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import math
+import os
 import re
+import sys
 from copy import deepcopy
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from io import BytesIO
+from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 from psycopg.types.json import Jsonb
@@ -238,6 +241,27 @@ def _document_archive(data, part):
         raise ValidationError("Ожидается документ Word или Excel по шаблону") from exc
 
 
+def _read_document_template(name):
+    default = Path(__file__).resolve().parent / "document-templates" / name
+    configured = os.environ.get("MILITARY_PLANNER_DOCUMENT_DIR")
+    template = default
+    if configured is not None:
+        template = Path(configured) / name
+    elif getattr(sys, "frozen", False):
+        template = Path(sys.executable).resolve().parent / "templates" / name
+    try:
+        try:
+            return template.read_bytes()
+        except FileNotFoundError:
+            if configured is not None or template == default:
+                raise
+            return default.read_bytes()
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise ValidationError(f"Не удалось открыть шаблон «{name}»: проверьте доступ к файлу") from exc
+
+
 def _document_word(data):
     from docx import Document
     from lxml import etree
@@ -374,66 +398,29 @@ def _condition_performance(data, item, act_date):
     if not isinstance(supplied, dict) or set(supplied) - {str(i) for i in range(1, 15)}:
         raise ValidationError("Допустимые графы показателей: 1–14")
 
-    commissioned = _condition_date(field("Дата ввода в эксплуатацию") or supplied.get("1"))
+    # Metadata fields have synthetic column numbers, which can overlap workbook columns.
+    passport = [entry for entry in data["passport"] if not entry["header"].startswith("meta:")]
+    columns = {entry["column"]: entry["value"] for entry in passport}
+    commissioned = (
+        _condition_date(field("meta:commissionDate"))
+        or _condition_date(columns.get(5))
+        or _condition_date(field("Дата ввода в эксплуатацию"))
+    )
     elapsed = _condition_elapsed(commissioned, act_date)
-    initial = _condition_number(
-        field("Показания спидометра при вводе в эксплуатацию", "Начальные показания спидометра")
-    )
     current = _condition_number(data["mileage"])
-    baseline = {}
-    for entry in data["passport"]:
-        match = re.search(r"(\d{2}\.\d{2}\.\d{4})", entry["header"])
-        if not match:
-            continue
-        stamp = _condition_date(match[1])
-        name = _document_key(entry["header"])
-        if name.startswith("показанияспидометрана"):
-            baseline.setdefault(stamp, {})["odometer"] = _condition_number(entry["value"])
-        elif name.startswith("наработкамашинысначалаэксплуатациина"):
-            baseline.setdefault(stamp, {})["work"] = _condition_number(entry["value"])
-
-    worked = (
-        current - initial
-        if current is not None and initial is not None and current >= initial
-        else None
-    )
-    if worked is None and current is not None:
-        complete = [
-            stamp
-            for stamp, row in baseline.items()
-            if stamp is not None
-            and stamp <= act_date
-            and row.get("work") is not None
-            and row.get("odometer") is not None
-            and current >= row["odometer"]
-        ]
-        if complete:
-            row = baseline[max(complete)]
-            worked = row["work"] + current - row["odometer"]
-    if worked is None:
-        worked = _condition_number(
-            field("Наработка машины с начала эксплуатации на текущую дату, км")
-        )
-
-    resource = _condition_number(
-        field(
-            "Назначенный ресурс",
-            "Скорректированная норма наработки на списание машины, км",
-            "Норма наработки на списание машины, км",
-        )
-        or supplied.get("4")
-    )
-    term = _condition_months(
-        field("Назначенный срок эксплуатации", "Срок эксплуатации", "Срок службы по норме")
-        or supplied.get("5")
-        or item.get("norm")
-    )
+    worked = _condition_number(columns.get(98))
+    resource = _condition_number(columns.get(112))
+    term = 30 * 12
     warranty_km, warranty_months = 50000, 15 * 12
     repair_date = _condition_date(field("Дата последнего ремонта", "Дата ремонта"))
     repair_name = field("Вид последнего ремонта", "Произведен ремонт")
 
     def remaining(total, used, format_value):
-        return format_value(total - used) if total is not None and used is not None else ""
+        if total is None or used is None:
+            return ""
+        balance = total - used
+        formatted = format_value(abs(balance))
+        return f"({formatted})" if balance < 0 else formatted
 
     repair_start = _condition_number(field("Показания спидометра при последнем ремонте"))
     return [
@@ -443,7 +430,7 @@ def _condition_performance(data, item, act_date):
         _condition_km(resource),
         _condition_duration(term),
         _condition_km(warranty_km),
-        "15 лет",
+        _condition_duration(warranty_months),
         ", ".join(
             part
             for part in (repair_name, repair_date.strftime("%d.%m.%Y") if repair_date else "")
@@ -489,6 +476,13 @@ def _document_word_export(kind, template, body, vehicles, details):
     if kind == "condition":
         if len(items) != 1:
             raise ValidationError("Для акта технического состояния выберите одну машину")
+        if (
+            len(doc.paragraphs) <= 22
+            or len(doc.tables) <= 2
+            or len(doc.tables[2].rows) <= 3
+            or len(_document_unique_cells(doc.tables[2].rows[3])) != 14
+        ):
+            raise ValidationError("Структура акта технического состояния не соответствует шаблону")
         item = items[0]
         vehicle, card = _document_find_vehicle(item, vehicles, details)
         data = _document_vehicle_values(vehicle, card, condition=True)

@@ -12,12 +12,12 @@ import { useAppState } from "@/lib/store";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Статистика — Планирование ВВСТ" },
+      { title: "Статистика" },
       {
         name: "description",
         content: "Сводная статистика по машинам, нарядам и пробегу ВВСТ.",
       },
-      { property: "og:title", content: "Статистика — Планирование ВВСТ" },
+      { property: "og:title", content: "Статистика" },
       {
         property: "og:description",
         content: "Сводная статистика по машинам, нарядам и пробегу ВВСТ.",

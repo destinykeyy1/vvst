@@ -104,7 +104,7 @@ export function AppSidebar() {
         ))}
       </nav>
       <div className="border-t border-sidebar-border px-6 py-4 text-xs text-sidebar-muted">
-        Версия 1.3.2
+        Версия 1.5.1
       </div>
     </aside>
   );

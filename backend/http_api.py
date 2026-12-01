@@ -31,6 +31,7 @@ from .documents import (
     _document_import,
     _document_order_export,
     _document_word_export,
+    _read_document_template,
 )
 from .models import (
     ConflictError,
@@ -258,6 +259,22 @@ def make_handler(
                 self.send_error(404, "not found")
                 return
             request_path = unquote(urlparse(self.path).path)
+            if request_path.startswith("/templates/"):
+                name = request_path.removeprefix("/templates/")
+                if name in DOCUMENT_TEMPLATES.values():
+                    try:
+                        data = _read_document_template(name)
+                    except (FileNotFoundError, ValidationError):
+                        self.send_error(503, "document template unavailable")
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", _static_content_type(name))
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if not head_only:
+                        self.wfile.write(data)
+                    return
             if "\x00" in request_path or "\\" in request_path:
                 self.send_error(404, "not found")
                 return
@@ -491,13 +508,7 @@ def make_handler(
                 ):
                     raise ValidationError("Передайте от 1 до 300 строк документа")
                 name = DOCUMENT_TEMPLATES[kind]
-                root = Path(
-                    os.environ.get(
-                        "MILITARY_PLANNER_DOCUMENT_DIR",
-                        str(Path(__file__).resolve().parent / "document-templates"),
-                    )
-                )
-                template = (root / name).read_bytes()
+                template = _read_document_template(name)
                 payload = (
                     _document_order_export(template, body, vehicles, details)
                     if kind == "order"
