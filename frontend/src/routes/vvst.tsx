@@ -278,6 +278,7 @@ function VvstPage() {
   const [editing, setEditing] = useState<{
     id: number;
     key: EditableKey | number;
+    column: number;
     draft: string;
   } | null>(null);
   const [sort, setSort] = useState<{ col: number; ascending: boolean } | null>(
@@ -436,12 +437,12 @@ function VvstPage() {
     }
   };
 
+  const numericEditor = COLUMNS.find(
+    (column) => column.key === editing?.key,
+  )?.numeric;
   const commitCell = () => {
     if (!editing) return;
-    const numeric = COLUMNS.find(
-      (column) => column.key === editing.key,
-    )?.numeric;
-    const value = numeric
+    const value = numericEditor
       ? editing.draft.trim()
         ? toNumber(editing.draft)
         : null
@@ -704,19 +705,12 @@ function VvstPage() {
                   const raw = cells[col];
                   const editKey =
                     col === 0 ? undefined : (EDITABLE_BY_COL[col] ?? col);
-                  const isEditing =
-                    editKey !== undefined &&
-                    editing?.id === v.id &&
-                    editing.key === editKey;
                   const display =
                     raw === "" || raw === null || raw === undefined
                       ? ""
-                      : NUMERIC_COLS.has(col)
+                      : col !== 3 && NUMERIC_COLS.has(col)
                         ? formatNumber(Number(raw))
                         : String(raw);
-                  const numeric = editKey
-                    ? COLUMNS.find((c) => c.key === editKey)?.numeric
-                    : false;
                   const highlighted =
                     flagged.includes(col) ||
                     (flagged.includes(col - 1) && raw != null && raw !== "");
@@ -737,54 +731,17 @@ function VvstPage() {
                             : col < pinnedColumns && "bg-inherit",
                       )}
                     >
-                      {isEditing ? (
-                        <div
-                          className="space-y-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Input
-                            autoFocus
-                            value={editing.draft}
-                            type={numeric ? "number" : "text"}
-                            step={editKey === "motoHours" ? "any" : undefined}
-                            className="h-7 w-full text-xs"
-                            onChange={(e) =>
-                              setEditing({ ...editing, draft: e.target.value })
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                commitCell();
-                              }
-                              if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                          <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs">
-                            <button
-                              type="button"
-                              className="text-green-800"
-                              onClick={commitCell}
-                            >
-                              Сохранить
-                            </button>
-                            <button
-                              type="button"
-                              className="text-neutral-600"
-                              onClick={() => setEditing(null)}
-                            >
-                              Отмена
-                            </button>
-                          </div>
-                        </div>
-                      ) : editKey !== undefined ? (
+                      {editKey !== undefined ? (
                         <button
                           type="button"
-                          className="block w-full whitespace-pre-wrap break-words text-left hover:text-foreground"
+                          aria-label={`Редактировать: ${PASSPORT_HEADERS[col]}`}
+                          className="block min-h-4 w-full whitespace-pre-wrap break-words text-left hover:text-foreground"
                           onClick={(e) => {
                             e.stopPropagation();
                             setEditing({
                               id: v.id,
                               key: editKey,
+                              column: col,
                               draft: String(raw ?? ""),
                             });
                           }}
@@ -889,6 +846,43 @@ function VvstPage() {
           toast.success("Машина добавлена");
         }}
       />
+
+      {editing && (
+        <Modal
+          open
+          size="sm"
+          title={PASSPORT_HEADERS[editing.column]}
+          onClose={() => setEditing(null)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setEditing(null)}>
+                Отмена
+              </Button>
+              <Button onClick={commitCell}>Сохранить</Button>
+            </>
+          }
+        >
+          <Input
+            autoFocus
+            aria-label={PASSPORT_HEADERS[editing.column]}
+            inputMode={
+              numericEditor
+                ? editing.key === "motoHours"
+                  ? "decimal"
+                  : "numeric"
+                : undefined
+            }
+            value={editing.draft}
+            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitCell();
+              }
+            }}
+          />
+        </Modal>
+      )}
 
       <Modal
         open={columnDraft !== null}

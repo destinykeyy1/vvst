@@ -1,5 +1,5 @@
 param(
-    [string]$PostgresRoot = (Join-Path $PSScriptRoot '..\MilitaryPlanner\postgres'),
+    [string]$PostgresRoot = '',
     [string]$OutputPath = (Join-Path $PSScriptRoot 'portable\MilitaryPlanner'),
     [switch]$UseExistingFrontend,
     [switch]$SkipArchive
@@ -7,6 +7,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path $PSScriptRoot).Path
+if (-not $PostgresRoot) {
+    $PostgresCandidates = @(
+        (Join-Path $PSScriptRoot '..\MilitaryPlanner\postgres'),
+        (Join-Path $PSScriptRoot '..\MilitaryPlanner-24.11\postgres'),
+        (Join-Path $ProjectRoot 'portable\MilitaryPlanner\postgres')
+    ) | ForEach-Object { [System.IO.Path]::GetFullPath($_) }
+    $PostgresRoot = $PostgresCandidates | Where-Object {
+        Test-Path -LiteralPath (Join-Path $_ 'bin\initdb.exe') -PathType Leaf
+    } | Select-Object -First 1
+    if (-not $PostgresRoot) {
+        throw "PostgreSQL binaries not found (initdb.exe). Expected under one of: $($PostgresCandidates -join ', '). Pass -PostgresRoot explicitly."
+    }
+}
 $PostgresRoot = [System.IO.Path]::GetFullPath($PostgresRoot)
 $OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
 $PortableOutputRoot = [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot 'portable')).TrimEnd('\') + '\'
@@ -196,7 +209,8 @@ try {
             Copy-Item -Path $Source -Destination $BundledPostgres -Recurse -Force
         }
     }
-    $SeedDump = Join-Path $ProjectRoot '..\MilitaryPlanner\initial-data.dump'
+    $ReferenceRoot = Split-Path $PostgresRoot -Parent
+    $SeedDump = Join-Path $ReferenceRoot 'initial-data.dump'
     if (Test-Path $SeedDump -PathType Leaf) {
         Copy-Item -LiteralPath $SeedDump -Destination (Join-Path $StagedBundle 'initial-data.dump')
     }

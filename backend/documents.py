@@ -259,7 +259,9 @@ def _read_document_template(name):
     except FileNotFoundError:
         raise
     except OSError as exc:
-        raise ValidationError(f"Не удалось открыть шаблон «{name}»: проверьте доступ к файлу") from exc
+        raise ValidationError(
+            f"Не удалось открыть шаблон «{name}»: проверьте доступ к файлу"
+        ) from exc
 
 
 def _document_word(data):
