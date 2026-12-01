@@ -43,6 +43,10 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+    volumes:
+      # Файл с паролем первого администратора (./secret -> /app/secret).
+      # Если файла нет, Docker создаст пустой каталог — вход просто запросит его.
+      - ./secret:/app/secret:ro
     # API only — the web service serves the frontend and proxies /api here.
 
   web:

@@ -1,22 +1,22 @@
-# Portable Windows build
+# Портативная сборка для Windows
 
-The Windows packaging script creates a self-contained folder with the
-application executable, PostgreSQL, frontend, document templates, icon, and
-shortcut.
+Скрипт сборки для Windows создаёт самодостаточную папку с исполняемым
+файлом приложения, PostgreSQL, фронтендом, шаблонами документов, значком
+и ярлыком.
 
-## Requirements
+## Требования
 
-- 64-bit Windows 10 and Python
-- GNU Make, if using the Make commands below
-- Bun installed in `%USERPROFILE%\.bun` or available on `PATH`
-- A PostgreSQL installation or portable PostgreSQL folder containing `bin`,
-  `lib`, and `share`
-- The Python dependencies in `requirements-build.txt` (installed by the build
-  script)
+- 64-разрядная Windows 10 и Python
+- GNU Make, если используются команды Make ниже
+- Bun, установленный в `%USERPROFILE%\.bun` или доступный в `PATH`
+- Установка PostgreSQL или портативная папка PostgreSQL, содержащая
+  `bin`, `lib` и `share`
+- Python-зависимости из `requirements-build.txt` (устанавливаются
+  скриптом сборки)
 
-## Make commands
+## Команды Make
 
-From the project root:
+Из корня проекта:
 
 ```powershell
 make compile
@@ -24,31 +24,33 @@ make portable
 make stop
 ```
 
-`make compile` builds the frontend and portable executable into
-`portable\MilitaryPlanner`. `make portable` starts it without a persistent
-command window. `make stop` stops its backend and PostgreSQL.
-Alternatively, `make run` starts the portable application.
+`make compile` собирает фронтенд и портативный исполняемый файл в
+`portable\MilitaryPlanner`. `make portable` запускает его без постоянного
+окна командной строки. `make stop` останавливает серверную часть и
+PostgreSQL. Альтернативно `make run` запускает портативное приложение.
 
-To build and run the Docker version, use `make build`, `make run`, and
-`make stop`.
+Для сборки и запуска Docker-версии используйте `make build`, `make run`
+и `make stop`.
 
-By default, the script builds the frontend from `frontend/` and packages a
-fresh static build of the current route components:
+По умолчанию скрипт собирает фронтенд из `frontend/` и упаковывает
+свежую статическую сборку текущих компонентов маршрутов:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_portable.ps1
 ```
 
-By default, the script reads PostgreSQL from the adjacent
-`..\MilitaryPlanner\postgres` folder and writes the package to
-`portable\MilitaryPlanner`. To use another PostgreSQL distribution:
+По умолчанию скрипт читает PostgreSQL из соседней папки
+`..\MilitaryPlanner\postgres` и записывает пакет в
+`portable\MilitaryPlanner`. Если папка отсутствует, скрипт проверяет
+`..\MilitaryPlanner-24.11\postgres` и `portable\MilitaryPlanner\postgres`.
+Для использования другого дистрибутива PostgreSQL:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_portable.ps1 -PostgresRoot 'C:\PostgreSQL\17'
 ```
 
-To package the existing static `release/` folder without rebuilding the
-frontend, pass:
+Чтобы упаковать существующую статическую папку `release/` без
+пересборки фронтенда, передайте:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_portable.ps1 -UseExistingFrontend
@@ -70,19 +72,28 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build_portable.ps1 -Us
 Приложение возьмёт встроенную копию. Папка `_internal` содержит среду Python,
 библиотеки и штатные шаблоны. Она нужна для запуска приложения.
 
-## Running and stopping
+## Запуск и остановка
 
-Double-click `Планирование ВВСТ.lnk` or `MilitaryPlanner.exe`. The launcher
-starts a detached background service, writes its output to
-`%LOCALAPPDATA%\MilitaryPlanner\logs\service.log`, opens the browser, and
-closes its own console after startup. PostgreSQL data is kept separately in
-`%LOCALAPPDATA%\MilitaryPlanner\postgres-data`.
+Для первого входа администратора положите локальный файл `secret` рядом с
+`MilitaryPlanner.exe`. В файле должна быть одна строка с паролем в UTF-8.
+После успешного входа приложение использует хеш пароля в базе, поэтому
+файл можно убрать. При запуске из исходников файл читается из корня проекта.
+В Docker Compose файл `secret` из корня проекта монтируется в контейнер
+backend по пути `/app/secret` только для чтения — просто положите его рядом
+с `docker-compose.yml`. В образ файл не встраивается.
 
-To stop the application and its PostgreSQL instance, run:
+Дважды щёлкните `Планирование ВВСТ.lnk` или `MilitaryPlanner.exe`.
+Запускатель поднимает отсоединённую фоновую службу, пишет её вывод в
+`%LOCALAPPDATA%\MilitaryPlanner\logs\service.log`, открывает браузер и
+закрывает собственную консоль после запуска. Данные PostgreSQL хранятся
+отдельно в `%LOCALAPPDATA%\MilitaryPlanner\postgres-data`.
+
+Чтобы остановить приложение и его экземпляр PostgreSQL, выполните:
 
 ```powershell
 .\MilitaryPlanner.exe --stop
 ```
 
-`launcher.log` records launcher errors; PostgreSQL writes its server log into
-its data directory. Closing the startup console does not stop either service.
+`launcher.log` фиксирует ошибки запускателя; PostgreSQL пишет свой журнал
+сервера в каталог данных. Закрытие стартовой консоли не останавливает ни
+одну из служб.

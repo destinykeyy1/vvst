@@ -5,6 +5,8 @@ import { useState } from "react";
 import { orderTabs } from "@/lib/orderTabs";
 import { cn } from "@/lib/utils";
 
+import { AdminAccess } from "./AdminAccess";
+
 export const NAV = [
   { to: "/", label: "Статистика", locked: true },
   { to: "/vvst", label: "Перечень ВВСТ", locked: true },
@@ -104,7 +106,10 @@ export function AppSidebar() {
         ))}
       </nav>
       <div className="border-t border-sidebar-border px-6 py-4 text-xs text-sidebar-muted">
-        Версия 1.5.1
+        <div className="flex flex-col gap-1">
+          <span>Версия 1.5.1</span>
+          <AdminAccess />
+        </div>
       </div>
     </aside>
   );

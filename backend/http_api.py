@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
+import sys
 import threading
 import time
 from datetime import date
@@ -706,15 +708,20 @@ def make_handler(
                 len(access_parts) != 4
                 or access_parts[:2] != ["api", "access"]
                 or access_parts[2] not in ACCESS_SCOPES
-                or access_parts[3] not in {"login", "setup", "logout"}
+                or access_parts[3] not in {"login", "setup", "logout", "replace"}
             ):
                 self.send_json(404, {"error": "not found"})
                 return
             scope = access_parts[2]
             action = access_parts[3]
+            if (scope == "admin" and action == "setup") or (
+                scope != "admin" and action == "replace"
+            ):
+                self.send_json(404, {"error": "not found"})
+                return
             attempt_key = f"{self.client_address[0]}:{scope}"
             cookie_name = access_cookie_name(scope)
-            cookie_path = "/api"
+            cookie_path = "/api/access/admin" if scope == "admin" else "/api"
             try:
                 cookie = SimpleCookie(self.headers.get("Cookie", ""))
                 morsel = cookie.get(cookie_name)
@@ -732,8 +739,13 @@ def make_handler(
                         },
                     )
                     return
+                if action == "replace" and not store.is_access_session_valid(
+                    "admin", current_token
+                ):
+                    self.send_json(401, {"error": "Войдите как администратор."})
+                    return
                 body = self.read_body()
-                _exact_fields(body, {"password"})
+                _exact_fields(body, {"password", "target"} if action == "replace" else {"password"})
                 password = body["password"]
                 _string(password, "password")
                 if (
@@ -744,6 +756,21 @@ def make_handler(
                     raise ValidationError(
                         f"Пароль должен содержать от {ACCESS_PASSWORD_MIN_LENGTH} до {ACCESS_PASSWORD_MAX_LENGTH} символов"
                     )
+                if action == "replace":
+                    target = body["target"]
+                    _choice(target, {"general", "admin"}, "target")
+                    if not store.replace_access_password(current_token, target, password):
+                        self.send_json(401, {"error": "Войдите как администратор."})
+                        return
+                    headers = None
+                    if target == "admin":
+                        headers = {
+                            "Set-Cookie": f"{cookie_name}=; HttpOnly; SameSite=Strict{cookie_secure}; Path={cookie_path}; Max-Age=0"
+                        }
+                    self.send_json(
+                        200, {"configured": True, "authenticated": target == "general"}, headers
+                    )
+                    return
                 if not login_attempt_allowed(attempt_key):
                     self.send_json(
                         429,
@@ -755,14 +782,32 @@ def make_handler(
                     if not store.set_access_password(scope, password):
                         self.send_json(409, {"error": "Пароль уже настроен."})
                         return
-                elif not store.verify_access_password(scope, password):
+                elif scope == "admin" and not store.access_password_configured(scope):
+                    root = (
+                        Path(sys.executable).resolve().parent
+                        if getattr(sys, "frozen", False)
+                        else Path(__file__).resolve().parent.parent
+                    )
+                    try:
+                        with (root / "secret").open(encoding="utf-8-sig") as file:
+                            initial = file.read(ACCESS_PASSWORD_MAX_LENGTH + 3).rstrip("\r\n")
+                    except (OSError, UnicodeError):
+                        self.send_json(
+                            503, {"error": "Для первого входа нужен файл secret на сервере."}
+                        )
+                        return
+                    if hmac.compare_digest(initial.encode("utf-8"), password.encode("utf-8")):
+                        store.set_access_password(scope, password)
+                token = store.create_access_session(scope, password)
+                if token is None:
                     record_login_failure(attempt_key)
                     self.send_json(401, {"error": "Неверный пароль."})
                     return
                 clear_login_failures(attempt_key)
-                token = store.create_access_session(scope)
                 cookie_lifetime = (
-                    "" if scope == "passport" else f"; Max-Age={ACCESS_SESSION_TTL_SECONDS}"
+                    ""
+                    if scope in {"passport", "admin"}
+                    else f"; Max-Age={ACCESS_SESSION_TTL_SECONDS}"
                 )
                 self.send_json(
                     200,

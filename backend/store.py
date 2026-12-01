@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 from .config import (
     ACCESS_PASSWORD_HASH_ITERATIONS,
     ACCESS_PASSWORD_MAX_LENGTH,
+    ACCESS_SCOPES,
     ACCESS_SESSION_TTL_SECONDS,
     MAX_DATABASE_ID,
     database_url,
@@ -66,13 +67,13 @@ class PlannerStore:
                 "\n                CREATE TABLE IF NOT EXISTS planner_items (\n                    collection TEXT NOT NULL,\n                    item_id BIGINT NOT NULL,\n                    payload JSONB NOT NULL,\n                    PRIMARY KEY (collection, item_id)\n                )\n            "
             )
             db.execute(
-                "\n                CREATE TABLE IF NOT EXISTS planner_access_credentials (\n                    scope TEXT PRIMARY KEY CHECK (scope IN ('orders', 'passport', 'general')),\n                    password_salt BYTEA NOT NULL,\n                    password_hash BYTEA NOT NULL,\n                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n                )\n            "
+                "\n                CREATE TABLE IF NOT EXISTS planner_access_credentials (\n                    scope TEXT PRIMARY KEY CHECK (scope IN ('orders', 'passport', 'general', 'admin')),\n                    password_salt BYTEA NOT NULL,\n                    password_hash BYTEA NOT NULL,\n                    created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n                )\n            "
             )
             db.execute(
                 "\n                ALTER TABLE planner_access_credentials\n                DROP CONSTRAINT IF EXISTS planner_access_credentials_scope_check\n            "
             )
             db.execute(
-                "\n                ALTER TABLE planner_access_credentials\n                ADD CONSTRAINT planner_access_credentials_scope_check\n                CHECK (scope IN ('orders', 'passport', 'general'))\n            "
+                "\n                ALTER TABLE planner_access_credentials\n                ADD CONSTRAINT planner_access_credentials_scope_check\n                CHECK (scope IN ('orders', 'passport', 'general', 'admin'))\n            "
             )
             db.execute(
                 "\n                CREATE TABLE IF NOT EXISTS planner_access_sessions (\n                    token_hash TEXT PRIMARY KEY,\n                    scope TEXT NOT NULL REFERENCES planner_access_credentials(scope)\n                        ON DELETE CASCADE,\n                    expires_at TIMESTAMPTZ NOT NULL\n                )\n            "
@@ -139,28 +140,61 @@ class PlannerStore:
             ).fetchone()
         return row is not None
 
-    def verify_access_password(self, scope: str, password: str) -> bool:
-        with self.connect() as db:
-            row = db.execute(
-                "\n                SELECT password_salt, password_hash\n                FROM planner_access_credentials\n                WHERE scope = %s\n                ",
-                (scope,),
-            ).fetchone()
-        if row is None:
-            return False
-        candidate = hashlib.pbkdf2_hmac(
-            "sha256", password.encode("utf-8"), bytes(row[0]), ACCESS_PASSWORD_HASH_ITERATIONS
-        )
-        return hmac.compare_digest(candidate, bytes(row[1]))
-
-    def create_access_session(self, scope: str) -> str:
+    def create_access_session(self, scope: str, password: str) -> str | None:
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
         with self.connect() as db:
+            row = db.execute(
+                "SELECT password_salt, password_hash FROM planner_access_credentials "
+                "WHERE scope = %s FOR SHARE",
+                (scope,),
+            ).fetchone()
+            if row is None:
+                return None
+            candidate = hashlib.pbkdf2_hmac(
+                "sha256", password.encode("utf-8"), bytes(row[0]), ACCESS_PASSWORD_HASH_ITERATIONS
+            )
+            if not hmac.compare_digest(candidate, bytes(row[1])):
+                return None
             db.execute(
                 "\n                INSERT INTO planner_access_sessions\n                    (token_hash, scope, expires_at)\n                VALUES (%s, %s, now() + (%s * interval '1 second'))\n                ",
                 (token_hash, scope, ACCESS_SESSION_TTL_SECONDS),
             )
         return token
+
+    def replace_access_password(self, token: str, target: str, password: str) -> bool:
+        if not token or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+            return False
+        token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+        salt = secrets.token_bytes(16)
+        password_hash = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), salt, ACCESS_PASSWORD_HASH_ITERATIONS
+        )
+        scopes = sorted(ACCESS_SCOPES - {"admin"}) if target == "general" else ["admin"]
+        with self.connect() as db:
+            db.execute(
+                "SELECT scope FROM planner_access_credentials WHERE scope = 'admin' FOR UPDATE"
+            )
+            session = db.execute(
+                "SELECT 1 FROM planner_access_sessions WHERE token_hash = %s "
+                "AND scope = 'admin' AND expires_at > now() FOR UPDATE",
+                (token_hash,),
+            ).fetchone()
+            if session is None:
+                return False
+            for scope in scopes:
+                db.execute(
+                    """
+                    INSERT INTO planner_access_credentials (scope, password_salt, password_hash)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (scope) DO UPDATE SET
+                        password_salt = EXCLUDED.password_salt,
+                        password_hash = EXCLUDED.password_hash
+                    """,
+                    (scope, salt, password_hash),
+                )
+            db.execute("DELETE FROM planner_access_sessions WHERE scope = ANY(%s)", (scopes,))
+        return True
 
     def is_access_session_valid(self, scope: str, token: str | None) -> bool:
         if not token:

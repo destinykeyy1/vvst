@@ -22,8 +22,8 @@ class StoreStub:
         self.verify_calls += 1
         return self.allow_login
 
-    def create_access_session(self, scope: str) -> str:
-        return "test-session-token"
+    def create_access_session(self, scope: str, password: str) -> str | None:
+        return "test-session-token" if self.allow_login else None
 
 
 class AccessAuthTests(unittest.TestCase):

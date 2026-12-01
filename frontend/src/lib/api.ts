@@ -107,7 +107,7 @@ export function apiJournalAction(action: unknown) {
   return request<JournalEntry[]>("POST", "/api/journal/actions", action);
 }
 
-export type AccessScope = "orders" | "passport" | "general";
+export type AccessScope = "orders" | "passport" | "general" | "admin";
 
 export interface AccessStatus {
   configured: boolean;
@@ -161,6 +161,18 @@ export function apiAccessLogout(scope: AccessScope, signal?: AbortSignal) {
     `/api/access/${scope}/logout`,
     {},
     accessRequestOptions(signal),
+  );
+}
+
+export function apiAdminReplacePassword(
+  target: "general" | "admin",
+  password: string,
+) {
+  return request<AccessStatus>(
+    "POST",
+    "/api/access/admin/replace",
+    { target, password },
+    accessRequestOptions(),
   );
 }
 
