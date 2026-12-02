@@ -1000,6 +1000,24 @@ def _document_order_date(day):
     return f"{day.day:02d}", months[day.month - 1], day.year
 
 
+def _document_order_field(row, *fields):
+    for field in fields:
+        value = _document_text(row.get(field)).strip()
+        if value:
+            return value
+    return ""
+
+
+def _document_order_route(route):
+    if not route or route.casefold() == "парк":
+        return route
+    route = re.sub(r"^парк\s*[-–—]\s*", "", route, flags=re.IGNORECASE)
+    route = re.sub(r"\s*[-–—]\s*парк$", "", route, flags=re.IGNORECASE)
+    if not route or route.casefold() == "парк":
+        return "парк"
+    return f"парк - {route} - парк"
+
+
 def _document_order_export(template, body, vehicles, details):
     from lxml import etree
 
@@ -1061,11 +1079,31 @@ def _document_order_export(template, body, vehicles, details):
                 if "vehicleId" in item:
                     vehicle, card = _document_find_vehicle(item, vehicles, details)
                     passport = _document_vehicle_values(vehicle, card)
-                    values = {**item, **{field: passport[field] for field in ORDER_FIELDS[:3]}}
+                    values = {
+                        **item,
+                        "brand": passport["brand"],
+                        "regNumber": passport["regNumber"],
+                        "usageGroup": passport["usageGroup"]
+                        or _document_order_field(item, "usageGroup", "usageType")
+                        or vehicle.get("usageType"),
+                    }
                 else:
                     values = dict(item)
-                values["responsible"] = values.get("responsible") or values.get("driver")
-                values.update(departureTime="08.00", returnTime="18.00", note="")
+                values.update(
+                    usageGroup=_document_order_field(values, "usageGroup", "usageType"),
+                    purpose=_document_order_field(values, "purpose", "title"),
+                    route=_document_order_route(_document_order_field(values, "route", "location")),
+                    responsible=_document_order_field(
+                        values, "responsible", "driver", "instructor", "teacher"
+                    ),
+                    departureTime=(
+                        _document_order_field(values, "departureTime", "startTime") or "08.00"
+                    ).replace(":", "."),
+                    returnTime=(
+                        _document_order_field(values, "returnTime", "endTime") or "18.00"
+                    ).replace(":", "."),
+                    note="",
+                )
                 if section == ORDER_SECTIONS[0][0] and order_date is not None:
                     values["note"] = (order_date + timedelta(days=1)).strftime("%d.%m.%Y")
                 for column, field in zip("ABCDEFGHI", ORDER_FIELDS):

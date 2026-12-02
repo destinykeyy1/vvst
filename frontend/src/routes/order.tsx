@@ -964,7 +964,7 @@ function OrderPage({
       for (const item of schedule) {
         const brand = item.requiredBrand?.trim() ?? "";
         const dutyRequest = isDutyRequest(brand);
-        const person = item.instructor || item.teacher || "";
+        const person = item.instructor?.trim() || item.teacher?.trim() || "";
         for (let index = 0; index < (item.requiredQuantity ?? 1); index++) {
           const label = brand || item.title;
           if (dutyRequest) {
@@ -979,7 +979,7 @@ function OrderPage({
             scheduleRowId: item.id,
             purpose: item.title,
             brand,
-            route: trainingRoute(item.route || item.location || ""),
+            route: trainingRoute(item.route?.trim() || item.location || ""),
             driver: person,
             responsible: person,
             departureTime: item.startTime || "",
@@ -1199,6 +1199,7 @@ function OrderPage({
           const purpose = pickString(
             row,
             "Назначение",
+            "Для каких целей назначается машина",
             "Цель",
             "Название",
             "Наименование мероприятия",
@@ -1221,15 +1222,27 @@ function OrderPage({
             driver: pickString(
               row,
               "Водитель",
+              "Фамилия водителя",
               "Ответственный",
               "Преподаватель",
             ),
             route: trainingRoute(
-              pickString(row, "Маршрут движения", "Маршрут"),
+              pickString(
+                row,
+                "Маршрут движения",
+                "Маршрут",
+                "Место проведения",
+              ),
             ),
             purpose,
             departureTime: toTime(
-              pickString(row, "Время выезда", "Время начала", "Начало"),
+              pickString(
+                row,
+                "Время выезда",
+                "Время отправления",
+                "Время начала",
+                "Начало",
+              ),
             ),
             returnTime: toTime(
               pickString(row, "Время возвращения", "Время окончания", "Конец"),

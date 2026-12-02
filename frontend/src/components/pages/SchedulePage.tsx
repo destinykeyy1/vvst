@@ -380,6 +380,8 @@ export function SchedulePage({
           const startTime = pickString(
             row,
             "Начало занятий",
+            "Время выезда",
+            "Время отправления",
             "Время начала",
             "Начало",
             "Время",
@@ -388,6 +390,7 @@ export function SchedulePage({
           const endTime = pickString(
             row,
             "Конец занятий",
+            "Время возвращения",
             "Время окончания",
             "Конец",
             "Время конца",
@@ -396,6 +399,7 @@ export function SchedulePage({
             row,
             "Преподаватель (старший колонны)",
             "Преподаватель",
+            "Фамилия преподавателя",
             "Инструктор",
             "Старший колонны",
             columns.instructor ?? "",
@@ -422,9 +426,7 @@ export function SchedulePage({
             date: firstDate,
             title,
             location,
-            route:
-              pickString(row, "Маршрут движения", "Маршрут") ||
-              (kind === "oup" ? location : group),
+            route: pickString(row, "Маршрут движения", "Маршрут") || location,
             requiredBrand: brand,
             requiredQuantity:
               Number.isFinite(quantity) && quantity >= 0 ? quantity : 1,
